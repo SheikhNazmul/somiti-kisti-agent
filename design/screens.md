@@ -12,6 +12,6 @@ All paths are under `/api/v1`. Any 401 clears the token and returns to Login.
 | 6. Gata Group | `GET /gata/groups`, `GET /gata/groups/{id}`, `GET /gata/groups/{id}/status`, `POST /gata/groups`, `POST /gata/groups/{id}/members`, `POST /gata/groups/{id}/start`, `POST /gata/groups/{id}/payments` (no amount field), `POST /gata/groups/{id}/payout` |
 | 7. AI Chat | `POST /chat` (full `messages` history), `POST /knowledge/search`, `POST /knowledge/ingest` (admin only) |
 
-Roles: admin can do everything; manager can create and edit members and areas
-and collect payments; collector can view and collect. Buttons a role cannot use
+Roles: admin can do everything, including every domain write; manager and
+collector can view and collect payments. Buttons a role cannot use
 are hidden, and the backend still checks the role on every request.
