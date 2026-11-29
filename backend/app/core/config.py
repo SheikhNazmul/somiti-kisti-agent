@@ -27,6 +27,12 @@ class Settings(BaseSettings):
 
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 768
+    # "gemini" calls the Google API (the live service). "local" calls a
+    # self-hosted embedding service over HTTP (see EMBEDDING_URL) — the
+    # docker-compose stack starts one, so a fresh clone needs no API key
+    # for embeddings.
+    EMBEDDING_PROVIDER: str = "gemini"
+    EMBEDDING_URL: str = "http://localhost:8080"
     RAG_TOP_K: int = 4
     RAG_MAX_DISTANCE: float = 0.5
 

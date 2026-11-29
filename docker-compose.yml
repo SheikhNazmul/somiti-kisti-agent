@@ -10,6 +10,8 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 5432
+      EMBEDDING_PROVIDER: local
+      EMBEDDING_URL: http://embeddings:80
     volumes:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
@@ -17,6 +19,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      embeddings:
+        condition: service_started
     command: >
        uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
@@ -39,5 +43,19 @@ services:
       timeout: 5s
       retries: 10
 
+  # Local embedding model (Hugging Face TEI, CPU). Downloads the model
+  # into the somiti-hf-cache volume on first start. The vectors are 768
+  # dimensions, the same size as the Gemini embeddings, so the database
+  # schema does not change.
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.5
+    container_name: somiti-embeddings
+    command: --model-id intfloat/multilingual-e5-base
+    ports:
+      - "8080:80"
+    volumes:
+      - somiti-hf-cache:/data
+
 volumes:
   somiti-db-data:
+  somiti-hf-cache:
