@@ -52,7 +52,7 @@ services:
     container_name: somiti-embeddings
     command: --model-id intfloat/multilingual-e5-base
     ports:
-      - "8080:80"
+      - "8081:80"
     volumes:
       - somiti-hf-cache:/data
 

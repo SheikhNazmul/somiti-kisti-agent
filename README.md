@@ -113,7 +113,7 @@ docker compose exec backend python -m scripts.ingest_knowledge
   the accounts.
 - The compose stack starts a local embedding service (Hugging Face Text
   Embeddings Inference with `intfloat/multilingual-e5-base`, 768
-  dimensions), so the knowledge ingest works without any embedding API
+  dimensions; it listens on host port 8081), so the knowledge ingest works without any embedding API
   key. The first start downloads the model. The live deployment instead
   uses the Gemini embedding API (`EMBEDDING_PROVIDER=gemini`); both
   produce 768-dimension vectors, so the database schema is the same.
