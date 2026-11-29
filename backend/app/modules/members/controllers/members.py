@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Query, status
 
-from app.db.session import SessionDep
 from app.modules.members import services
 from app.modules.members.models import AccountType, Member
 from app.modules.members.schemas import (
@@ -10,7 +9,7 @@ from app.modules.members.schemas import (
     MemberOut,
     MemberUpdate,
 )
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.members.dependencies import SessionDep, AdminUser, CurrentUser
 
 members_router = APIRouter(prefix="/members", tags=["members"])
 

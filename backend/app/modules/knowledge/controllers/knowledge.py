@@ -1,13 +1,12 @@
 from fastapi import APIRouter
 
-from app.db.session import SessionDep
 from app.modules.knowledge import services
 from app.modules.knowledge.schemas import (
     IngestResponse,
     KnowledgeSearchRequest,
     KnowledgeSearchResponse,
 )
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.knowledge.dependencies import SessionDep, AdminUser, CurrentUser
 
 knowledge_router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 

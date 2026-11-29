@@ -2,11 +2,10 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
-from app.db.session import SessionDep
 from app.modules.installments import services
 from app.modules.installments.models import Installment
 from app.modules.installments.schemas import InstallmentOut, InstallmentPay
-from app.modules.users.dependencies import CurrentUser
+from app.modules.installments.dependencies import SessionDep, CurrentUser
 
 installments_router = APIRouter(prefix="/installments", tags=["installments"])
 

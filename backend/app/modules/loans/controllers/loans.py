@@ -1,10 +1,9 @@
 from fastapi import APIRouter, Query, status
 
-from app.db.session import SessionDep
 from app.modules.loans import services
 from app.modules.loans.models import Loan, LoanStatus
 from app.modules.loans.schemas import LoanCreate, LoanOut, LoanStatusUpdate
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.loans.dependencies import SessionDep, AdminUser, CurrentUser
 
 loans_router = APIRouter(prefix="/loans", tags=["loans"])
 

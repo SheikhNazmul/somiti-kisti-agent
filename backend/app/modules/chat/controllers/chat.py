@@ -1,9 +1,8 @@
 from fastapi import APIRouter
 
-from app.db.session import SessionDep
 from app.modules.chat import services
 from app.modules.chat.schemas import ChatRequest, ChatResponse
-from app.modules.users.dependencies import CurrentUser
+from app.modules.chat.dependencies import SessionDep, CurrentUser
 
 chat_router = APIRouter(prefix="/chat", tags=["chat"])
 

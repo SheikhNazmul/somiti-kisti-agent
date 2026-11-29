@@ -1,10 +1,9 @@
 from fastapi import APIRouter, status
 
-from app.db.session import SessionDep
 from app.modules.areas import services
 from app.modules.areas.models import Area
 from app.modules.areas.schemas import AreaCreate, AreaOut, AreaUpdate
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.areas.dependencies import SessionDep, AdminUser, CurrentUser
 
 areas_router = APIRouter(prefix="/areas", tags=["areas"])
 

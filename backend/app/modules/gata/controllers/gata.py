@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Query, status
 
-from app.db.session import SessionDep
 from app.modules.gata import services
 from app.modules.gata.models import GataGroup, GataGroupStatus
 from app.modules.gata.schemas import (
@@ -13,7 +12,7 @@ from app.modules.gata.schemas import (
     GataPayoutOut,
     GataStatusOut,
 )
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.gata.dependencies import SessionDep, AdminUser, CurrentUser
 
 gata_router = APIRouter(prefix="/gata/groups", tags=["gata"])
 
