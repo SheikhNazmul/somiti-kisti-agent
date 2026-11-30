@@ -50,6 +50,7 @@ export async function request(path, opts = {}) {
     method = 'GET',
     json,
     form,
+    formData,
     params,
     timeout = 45000,
     retries = method === 'GET' ? 2 : 0,
@@ -66,7 +67,10 @@ export async function request(path, opts = {}) {
 
   const headers = { Accept: 'application/json' };
   let body;
-  if (form) {
+  if (formData) {
+    // The browser sets the multipart Content-Type (with boundary) itself.
+    body = formData;
+  } else if (form) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded';
     body = new URLSearchParams(form).toString();
   } else if (json !== undefined) {
@@ -231,5 +235,13 @@ export const api = {
   knowledge: {
     search: (query) => request('/knowledge/search', { method: 'POST', json: { query }, timeout: 60000 }),
     ingest: () => request('/knowledge/ingest', { method: 'POST', timeout: 180000 }),
+    // PDFs the admin feeds to the AI (e.g. NGO rule documents).
+    documents: () => request('/knowledge/documents'),
+    uploadDocument: (file) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      return request('/knowledge/documents', { method: 'POST', formData, timeout: 180000 });
+    },
+    deleteDocument: (id) => request(`/knowledge/documents/${id}`, { method: 'DELETE' }),
   },
 };

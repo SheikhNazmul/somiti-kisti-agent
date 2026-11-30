@@ -33,7 +33,8 @@ export async function renderSettings(view, _params, isCurrent) {
       </div>
     </div>
     <section class="card"><div id="s-body">${skeletonRows(4)}</div></section>
-    <section class="card" style="margin-top:16px"><div id="n-body">${skeletonRows(3)}</div></section>`;
+    <section class="card" style="margin-top:16px"><div id="n-body">${skeletonRows(3)}</div></section>
+    <section class="card" style="margin-top:16px"><div id="d-body">${skeletonRows(2)}</div></section>`;
 
   const body = view.querySelector('#s-body');
   let settings;
@@ -226,4 +227,74 @@ export async function renderSettings(view, _params, isCurrent) {
   }
 
   loadNotes();
+
+  // ---- PDF documents that feed the AI (e.g. NGO rule books) ----
+  const dBody = view.querySelector('#d-body');
+
+  function renderDocs(docs) {
+    dBody.innerHTML = `
+      <h2 style="margin-bottom:4px">PDF নিয়মের document</h2>
+      <p class="small muted" style="margin-bottom:12px">PDF দিলে তার লেখা ছোট ছোট অংশে ভাগ হয়ে AI-এর নিয়মের বইয়ে যোগ হয় — তারপর manager/collector chat-এ জিজ্ঞেস করলে AI ওই document থেকেই উত্তর দেবে। যেমন: NGO/MRA নিয়মের PDF। শুধু লেখা-ওয়ালা PDF পড়া যায়; স্ক্যান করা ছবির PDF পড়া যায় না। সর্বোচ্চ 10 MB।</p>
+      <label class="field" style="margin-bottom:12px"><span>PDF ফাইল বাছুন</span>
+        <input class="input" type="file" id="d-file" accept=".pdf,application/pdf">
+      </label>
+      <button class="btn btn-green" id="d-upload">${icon('plus', 16)} PDF যোগ করুন</button>
+      <span class="small muted" id="d-status" style="margin-left:10px"></span>
+      ${docs.length ? `<div class="list" style="margin-top:14px">${docs.map((d) => `
+        <div class="row">
+          <div class="grow">
+            <div class="title">${esc(d.filename)}</div>
+            <div class="meta"><span>${num(d.chunk_count)}টি অংশ AI-এর বইয়ে আছে</span><span>যোগ হয়েছে ${esc(fmtDate(d.created_at))}</span></div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-sm btn-ghost" data-ddel="${d.id}" style="color:var(--red)">মুছুন</button>
+          </div>
+        </div>`).join('')}</div>` : `<p class="small muted" style="margin-top:12px">এখনো কোনো PDF যোগ করা হয়নি।</p>`}`;
+    dBody.querySelector('#d-upload').addEventListener('click', async () => {
+      const input = dBody.querySelector('#d-file');
+      const status = dBody.querySelector('#d-status');
+      if (!input.files || !input.files.length) {
+        toast('আগে একটা PDF ফাইল বাছুন।', 'warn');
+        return;
+      }
+      const btn = dBody.querySelector('#d-upload');
+      btn.disabled = true;
+      status.textContent = 'PDF পড়া হচ্ছে ও AI-এর বইয়ে যোগ হচ্ছে… একটু সময় লাগতে পারে।';
+      try {
+        const doc = await api.knowledge.uploadDocument(input.files[0]);
+        toast(`"${doc.filename}" যোগ হয়েছে — ${num(doc.chunk_count)}টি অংশ এখন AI পড়তে পারবে।`);
+        loadDocs();
+      } catch (e) {
+        toast(errorText(e), 'err', 6000);
+        btn.disabled = false;
+        status.textContent = '';
+      }
+    });
+    dBody.querySelectorAll('[data-ddel]').forEach((b) => b.addEventListener('click', async () => {
+      const d = docs.find((x) => x.id === Number(b.dataset.ddel));
+      const ok = await confirmDialog({
+        title: 'PDF মুছবেন?',
+        message: `"${esc(d.filename)}" মুছে যাবে এবং AI আর এটা থেকে উত্তর দেবে না।`,
+        confirmText: 'মুছুন',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api.knowledge.deleteDocument(d.id);
+        toast('PDF মুছে ফেলা হয়েছে।');
+        loadDocs();
+      } catch (e) { toast(errorText(e), 'err'); }
+    }));
+  }
+
+  async function loadDocs() {
+    try {
+      const docs = await api.knowledge.documents();
+      if (isCurrent()) renderDocs(docs);
+    } catch (e) {
+      if (isCurrent()) dBody.innerHTML = errorState(e);
+    }
+  }
+
+  loadDocs();
 }
