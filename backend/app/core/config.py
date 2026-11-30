@@ -6,7 +6,7 @@ from sqlalchemy.engine import URL
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "Somiti Kisti Agent"
+    APP_NAME: str = "Kisti Apa"
     DEBUG: bool = False
 
     DB_HOST: str = "localhost"

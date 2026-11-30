@@ -36,7 +36,7 @@ from app.mcp.tools import (
 mcp = FastMCP(
     "somiti-kisti-agent",
     instructions=(
-        "Read-only tools for the Somiti Kisti Agent, a Bangladeshi somiti "
+        "Read-only tools for Kisti Apa, a Bangladeshi somiti "
         "(weekly loan installments and rotating group savings called gata). "
         "The tools only read information; they never move money."
     ),
