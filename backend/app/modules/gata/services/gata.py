@@ -1,8 +1,8 @@
 import random
-from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.gata import repositories
 from app.modules.gata.models import (
@@ -147,7 +147,7 @@ async def record_payment(
         member_id=data.member_id,
         round_number=data.round_number,
         amount=group.amount,
-        paid_on=date.today(),
+        paid_on=today_dhaka(),
         collected_by=current_user.id,
     )
     await repositories.add_payment(session, payment)

@@ -43,4 +43,5 @@ export const can = {
   chat: is('admin', 'manager', 'collector'),
   ingest: is('admin'),                     // POST /knowledge/ingest
   manageUsers: is('admin'),                // /users: create accounts, roles, password resets
+  viewCollectionArea: is('admin', 'manager'), // GET /collections/area (per-collector totals)
 };

@@ -77,7 +77,14 @@ export async function renderDashboard(view, _params, isCurrent) {
         </div>
         <div id="gata-list">${skeletonRows(3)}</div>
       </section>
-    </div>`;
+    </div>
+
+    <section class="card" style="margin-top:20px">
+      <div class="card-head">
+        <div><h3 id="collections-title">আদায়ের হিসাব</h3><p id="collections-sub">আদায়ের হিসাব লোড হচ্ছে…</p></div>
+      </div>
+      <div id="collections-body">${skeletonRows(3)}</div>
+    </section>`;
 
   const $ = (id) => view.querySelector(`#${id}`);
 
@@ -193,11 +200,109 @@ export async function renderDashboard(view, _params, isCurrent) {
     }
   }
 
+  /* ---- collections (GET /collections/area or /mine) — light card: name, today, total ---- */
+  async function loadCollections() {
+    const body = $('collections-body');
+    try {
+      if (can.viewCollectionArea()) {
+        const data = await api.collections.area();
+        if (!isCurrent()) return;
+        $('collections-title').textContent = 'আদায়ের হিসাব';
+        if (session.role === 'admin') {
+          // Owner/admin: grand totals, then managers with their collectors under them.
+          $('collections-sub').textContent = 'মোট আদায় ও ম্যানেজার অনুযায়ী কালেক্টরদের হিসাব';
+          body.innerHTML = adminCollectionsHtml(data);
+        } else {
+          // Manager: a flat list of his own area's collectors.
+          $('collections-sub').textContent = 'আমার এলাকার কালেক্টরদের আজকের ও মোট আদায়';
+          const rows = data.collectors || [];
+          body.innerHTML = rows.length
+            ? `<div class="list">${rows.map(collectionRow).join('')}</div>`
+            : emptyState('কোনো সক্রিয় কালেক্টর নেই।', 'users');
+        }
+      } else {
+        const data = await api.collections.mine();
+        if (!isCurrent()) return;
+        $('collections-title').textContent = 'আমার আদায়';
+        $('collections-sub').textContent = 'আজকের ও মোট আদায়';
+        body.innerHTML = `<div class="list">
+          ${mineRow('আজকের আদায়', data.collected_today)}
+          ${mineRow('মোট আদায়', data.collected_total)}
+        </div>`;
+      }
+    } catch (err) {
+      if (!isCurrent()) return;
+      body.innerHTML = errorState(err, 'collections-retry');
+      const b = $('collections-retry'); if (b) b.addEventListener('click', loadCollections);
+    }
+  }
+
   loadDue();
   loadGata();
+  loadCollections();
   const members = await loadMembers();
   if (members) loadOutstanding(members);
   else if (isCurrent()) { $('st-out').textContent = '—'; }
+}
+
+function adminCollectionsHtml(data) {
+  const collectors = data.collectors || [];
+  const managers = data.other_managers || [];
+  let html = `<div class="list">
+    ${mineRow('আজকের মোট আদায়', data.grand_today)}
+    ${mineRow('সর্বমোট আদায়', data.grand_total)}
+  </div>`;
+  const grouped = new Set();
+  for (const m of managers) {
+    const group = collectors.filter((c) => c.area_id !== null && c.area_id === m.area_id);
+    group.forEach((c) => grouped.add(c.user_id));
+    html += `<div style="margin-top:22px">
+      <div class="row" style="padding-top:6px;padding-bottom:6px">
+        <div class="grow">
+          <div class="title">${esc(m.full_name)} <span class="badge">ম্যানেজার</span></div>
+          <div class="meta"><span>${esc(m.area_name || 'এলাকা নেই')}</span></div>
+        </div>
+        <div style="text-align:right">
+          <div class="amount">${money(m.collected_today)}</div>
+          <div class="meta"><span>আজ · মোট ${money(m.collected_total)}</span></div>
+        </div>
+      </div>
+      ${group.length
+        ? `<div class="list" style="margin-left:18px;margin-top:8px">${group.map(collectionRow).join('')}</div>`
+        : '<p class="small muted" style="margin:8px 0 0 18px">এই ম্যানেজারের অধীনে কোনো কালেক্টর নেই।</p>'}
+    </div>`;
+  }
+  const rest = collectors.filter((c) => !grouped.has(c.user_id));
+  if (rest.length) {
+    html += `<div style="margin-top:22px">
+      <div class="meta" style="margin-bottom:6px"><span>অন্যান্য কালেক্টর</span></div>
+      <div class="list">${rest.map(collectionRow).join('')}</div>
+    </div>`;
+  }
+  if (!managers.length && !collectors.length) {
+    html += emptyState('কোনো সক্রিয় কালেক্টর নেই।', 'users');
+  }
+  return html;
+}
+
+function collectionRow(c) {
+  return `<div class="row" style="padding-top:14px;padding-bottom:14px">
+    <div class="grow">
+      <div class="title">${esc(c.full_name)}</div>
+      ${c.area_name ? `<div class="meta"><span>${esc(c.area_name)}</span></div>` : ''}
+    </div>
+    <div style="text-align:right">
+      <div class="amount">${money(c.collected_today)}</div>
+      <div class="meta"><span>আজ · মোট ${money(c.collected_total)}</span></div>
+    </div>
+  </div>`;
+}
+
+function mineRow(labelText, value) {
+  return `<div class="row" style="padding-top:14px;padding-bottom:14px">
+    <div class="grow"><div class="title">${labelText}</div></div>
+    <div class="amount">${money(value)}</div>
+  </div>`;
 }
 
 function dueRow(r, i, today) {

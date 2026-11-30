@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.installments import repositories
 from app.modules.installments.models import Installment
@@ -38,7 +39,7 @@ async def pay_installment(
     installment.amount_paid += amount
     installment.collected_by = current_user.id
     if installment.amount_paid == installment.amount_due:
-        installment.paid_on = date.today()
+        installment.paid_on = today_dhaka()
     await session.flush()
     unpaid = await repositories.count_unpaid_for_loan(
         session, installment.loan_id

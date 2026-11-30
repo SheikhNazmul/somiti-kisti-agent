@@ -72,6 +72,50 @@ async def collected_in_area_between(
     return Decimal(installments) + Decimal(gata)
 
 
+async def collected_all_between(
+    session: AsyncSession, start: date, end: date
+) -> Decimal:
+    installments = await session.scalar(
+        select(func.coalesce(func.sum(Installment.amount_paid), 0)).where(
+            Installment.paid_on >= start,
+            Installment.paid_on <= end,
+        )
+    )
+    gata = await session.scalar(
+        select(func.coalesce(func.sum(GataPayment.amount), 0)).where(
+            GataPayment.paid_on >= start,
+            GataPayment.paid_on <= end,
+        )
+    )
+    return Decimal(installments) + Decimal(gata)
+
+
+async def collected_all_total(session: AsyncSession) -> Decimal:
+    installments = await session.scalar(
+        select(func.coalesce(func.sum(Installment.amount_paid), 0))
+    )
+    gata = await session.scalar(
+        select(func.coalesce(func.sum(GataPayment.amount), 0))
+    )
+    return Decimal(installments) + Decimal(gata)
+
+
+async def collected_in_area_total(
+    session: AsyncSession, area_id: int
+) -> Decimal:
+    installments = await session.scalar(
+        select(func.coalesce(func.sum(Installment.amount_paid), 0))
+        .join(User, Installment.collected_by == User.id)
+        .where(User.area_id == area_id)
+    )
+    gata = await session.scalar(
+        select(func.coalesce(func.sum(GataPayment.amount), 0))
+        .join(User, GataPayment.collected_by == User.id)
+        .where(User.area_id == area_id)
+    )
+    return Decimal(installments) + Decimal(gata)
+
+
 async def due_in_area_between(
     session: AsyncSession, area_id: int, start: date, end: date
 ) -> Decimal:

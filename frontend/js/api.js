@@ -190,6 +190,12 @@ export const api = {
     pay: (id, amount) => request(`/installments/${id}/pay`, { method: 'POST', json: { amount } }),
   },
 
+  collections: {
+    // Caller's own totals (any role) / per-collector totals (admin + manager, area-scoped).
+    mine: () => request('/collections/mine'),
+    area: () => request('/collections/area'),
+  },
+
   gata: {
     list: (params) => request('/gata/groups', { params }),
     listAll: (params) => listAll('/gata/groups', params),
