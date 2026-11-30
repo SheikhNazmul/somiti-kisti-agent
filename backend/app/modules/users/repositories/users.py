@@ -50,3 +50,29 @@ async def update_user(session: AsyncSession, user: User) -> User:
     await session.flush()
     await session.refresh(user)
     return user
+
+
+async def list_users_created_by(
+    session: AsyncSession, creator_id: uuid.UUID
+) -> list[User]:
+    result = await session.scalars(
+        select(User)
+        .where((User.created_by == creator_id) | (User.id == creator_id))
+        .order_by(User.created_at, User.email)
+    )
+    return list(result)
+
+
+async def get_active_manager_for_area(
+    session: AsyncSession,
+    area_id: int,
+    exclude_id: uuid.UUID | None = None,
+) -> User | None:
+    statement = select(User).where(
+        User.role == UserRole.manager,
+        User.area_id == area_id,
+        User.is_active.is_(True),
+    )
+    if exclude_id is not None:
+        statement = statement.where(User.id != exclude_id)
+    return await session.scalar(statement)

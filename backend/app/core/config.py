@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     # data; local runs keep the default true and get the demo data.
     SEED_DEMO_DATA: bool = True
 
+    # The owner (author) account is recognized by email, not by a flag
+    # on the user row: the signed-in admin whose email matches
+    # OWNER_EMAIL holds the owner powers — only that account can create
+    # admin accounts or modify/deactivate an admin. The seed creates
+    # the owner account with OWNER_PASSWORD; set a real value in .env
+    # and change it after the first login. The default below exists
+    # only so a fresh local clone can sign in once.
+    OWNER_EMAIL: str = "sheikhnazmulislamnir@gmail.com"
+    OWNER_PASSWORD: str = "owner12345"
+
     @field_validator("JWT_SECRET")
     @classmethod
     def validate_jwt_secret(cls, value: SecretStr) -> SecretStr:

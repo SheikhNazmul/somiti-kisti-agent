@@ -19,6 +19,8 @@ class UserOut(BaseModel):
     full_name: str
     role: UserRole
     is_active: bool
+    area_id: int | None
+    created_by: uuid.UUID | None
 
 
 class TokenOut(BaseModel):
@@ -31,12 +33,14 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8)
     full_name: str = Field(min_length=3, max_length=120)
     role: UserRole
+    area_id: int | None = None
 
 
 class UserUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=3, max_length=120)
     role: UserRole | None = None
     is_active: bool | None = None
+    area_id: int | None = None
 
 
 class PasswordReset(BaseModel):

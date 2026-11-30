@@ -5,6 +5,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import SessionDep
 from app.modules.areas.controllers import areas_router
 from app.modules.chat.controllers import chat_router
+from app.modules.collections.controllers import collections_router
 from app.modules.gata.controllers import gata_router
 from app.modules.installments.controllers import installments_router
 from app.modules.knowledge.controllers import knowledge_router
@@ -39,6 +40,7 @@ async def health_db(session: SessionDep) -> dict[str, str]:
 
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
+api_router.include_router(collections_router)
 api_router.include_router(areas_router)
 api_router.include_router(members_router)
 api_router.include_router(loans_router)

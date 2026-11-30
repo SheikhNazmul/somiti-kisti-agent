@@ -62,6 +62,20 @@ async def seed_users(session) -> list[User]:
             session.add(user)
             await session.flush()
         users.append(user)
+    settings = get_settings()
+    owner = await session.scalar(
+        select(User).where(User.email == settings.OWNER_EMAIL)
+    )
+    if owner is None:
+        owner = User(
+            email=settings.OWNER_EMAIL,
+            password_hash=hash_password(settings.OWNER_PASSWORD),
+            full_name="Sheikh Nazmul Islam",
+            role=UserRole.admin,
+        )
+        session.add(owner)
+        await session.flush()
+    users.append(owner)
     return users
 
 

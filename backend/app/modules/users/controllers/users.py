@@ -54,12 +54,12 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 async def create_user(
     data: UserCreate, session: SessionDep, admin: AdminUser
 ) -> User:
-    return await services.create_user_with_role(session, data)
+    return await services.create_user_with_role(session, admin, data)
 
 
 @users_router.get("", response_model=list[UserOut])
 async def list_users(session: SessionDep, admin: AdminUser):
-    return await services.list_users(session)
+    return await services.list_users(session, admin)
 
 
 @users_router.patch("/{user_id}", response_model=UserOut)
@@ -79,4 +79,4 @@ async def reset_password(
     session: SessionDep,
     admin: AdminUser,
 ) -> User:
-    return await services.reset_password(session, user_id, data)
+    return await services.reset_password(session, admin, user_id, data)
