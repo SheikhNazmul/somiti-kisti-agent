@@ -160,6 +160,7 @@ const KNOWN = [
   [/only manage users you created/i, 'শুধু নিজের তৈরি করা ব্যবহারকারীদেরই বদলাতে পারবেন।'],
   [/area is required/i, 'ম্যানেজার/কালেক্টরের জন্য এলাকা বাছতে হবে।'],
   [/already has a manager/i, 'এই এলাকায় ইতিমধ্যে একজন ম্যানেজার আছেন।'],
+  [/can have at most/i, 'এই role-এর জন্য সর্বোচ্চ এলাকার সীমা পার হয়ে গেছে।'],
   [/not found/i, 'তথ্য খুঁজে পাওয়া যায়নি।'],
   [/email already registered/i, 'এই ইমেইল দিয়ে আগেই একটি account আছে।'],
   [/at least one active admin/i, 'কমপক্ষে একজন সক্রিয় অ্যাডমিন থাকতেই হবে।'],

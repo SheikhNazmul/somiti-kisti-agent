@@ -169,6 +169,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .form-grid .full { grid-column: 1 / -1; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--green); }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 4px 0; }
 .form-error { background: var(--red-50); color: #B4282D; padding: 10px 14px; border-radius: 12px; font-size: 14px; }
 .form-note { background: var(--orange-50); color: #8A4310; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; }
 

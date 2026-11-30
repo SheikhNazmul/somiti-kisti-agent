@@ -11,9 +11,23 @@ import {
 const ROLE_VALUES = ['admin', 'manager', 'collector'];
 const roleOpts = (selected) =>
   options(ROLE_VALUES.map((r) => ({ value: r, text: label('role', r) })), selected);
-const areaOpts = (areas, selected) =>
-  options([{ value: '', text: '— এলাকা বাছুন —' },
-    ...areas.map((a) => ({ value: String(a.id), text: a.name }))], selected == null ? '' : String(selected));
+const areaChecks = (areas, selectedIds) => {
+  const sel = new Set((selectedIds || []).map(String));
+  return areas.map((a) => `
+    <label class="check"><input type="checkbox" name="area_ids" value="${a.id}"${sel.has(String(a.id)) ? ' checked' : ''}> ${esc(a.name)}</label>`).join('');
+};
+const AREA_CAPS = { manager: 5, collector: 2 };
+function readAreaIds(fd, role) {
+  const ids = fd.getAll('area_ids').map(Number);
+  if (role === 'admin') return [];
+  if (!ids.length) throw new Error('ম্যানেজার/কালেক্টরের জন্য অন্তত একটি এলাকা বাছতে হবে');
+  if (ids.length > AREA_CAPS[role]) {
+    throw new Error(role === 'manager'
+      ? 'ম্যানেজার সর্বোচ্চ ৫টি এলাকা পেতে পারে'
+      : 'কালেক্টর সর্বোচ্চ ২টি এলাকা পেতে পারে');
+  }
+  return ids;
+}
 
 function roleBadge(role) {
   const cls = role === 'admin' ? 'b-green' : role === 'manager' ? 'b-blue' : 'b-grey';
@@ -48,6 +62,12 @@ export async function renderUsers(view, _params, isCurrent) {
     const a = areas.find((x) => x.id === id);
     return a ? a.name : '';
   };
+  const userAreaNames = (u) => {
+    const ids = u.area_ids && u.area_ids.length
+      ? u.area_ids
+      : (u.area_id ? [u.area_id] : []);
+    return ids.map(areaName).filter(Boolean);
+  };
 
   async function reload() {
     try {
@@ -62,7 +82,7 @@ export async function renderUsers(view, _params, isCurrent) {
           <div class="avatar ${u.is_active ? 'green' : ''}" style="${u.is_active ? '' : 'background:#C9C3BA'}">${esc(initials(u.full_name))}</div>
           <div class="grow">
             <div class="title">${esc(u.full_name)} ${u.is_active ? '' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'} ${u.id === meId ? '<span class="badge b-green">আপনি</span>' : ''}</div>
-            <div class="meta"><span>${esc(u.email)}</span>${u.area_id ? `<span>এলাকা: ${esc(areaName(u.area_id))}</span>` : ''}</div>
+            <div class="meta"><span>${esc(u.email)}</span>${userAreaNames(u).length ? `<span>এলাকা: ${esc(userAreaNames(u).join(', '))}</span>` : ''}</div>
           </div>
           ${roleBadge(u.role)}
           <div class="actions">
@@ -94,19 +114,13 @@ export async function renderUsers(view, _params, isCurrent) {
           <label class="field full"><span>নতুন role</span>
             <select class="select" name="role" required>${roleOpts(u.role)}</select></label>
           <label class="field full"><span>এলাকা (ম্যানেজার/কালেক্টরের জন্য)</span>
-            <select class="select" name="area_id">${areaOpts(areas, u.area_id)}</select></label>
+            <span class="checks">${areaChecks(areas, u.area_ids && u.area_ids.length ? u.area_ids : (u.area_id ? [u.area_id] : []))}</span>
+            <small>ম্যানেজার সর্বোচ্চ ৫টি, কালেক্টর সর্বোচ্চ ২টি এলাকা — প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
         </div>`,
         submitText: 'সংরক্ষণ করুন',
         onSubmit: async (fd) => {
           const role = String(fd.get('role'));
-          const areaRaw = String(fd.get('area_id') || '');
-          const payload = { role };
-          if (role !== 'admin') {
-            if (!areaRaw) throw new Error('ম্যানেজার/কালেক্টরের জন্য এলাকা বাছতে হবে');
-            payload.area_id = Number(areaRaw);
-          } else {
-            payload.area_id = null;
-          }
+          const payload = { role, area_ids: readAreaIds(fd, role) };
           const res = await api.users.update(u.id, payload);
           toast(`${u.full_name}-এর role এখন ${label('role', res.role)}`);
           return res;
@@ -169,20 +183,18 @@ export async function renderUsers(view, _params, isCurrent) {
           <select class="select" name="role" required>${roleOpts('collector')}</select>
           <small>অ্যাডমিন সব পারেন (শুধু owner বানাতে পারেন), ম্যানেজার নিজ এলাকার দেখা + আদায়, কালেক্টর শুধু আদায়।</small></label>
         <label class="field"><span>এলাকা</span>
-          <select class="select" name="area_id">${areaOpts(areas, null)}</select>
-          <small>ম্যানেজার/কালেক্টরের জন্য এলাকা বাধ্যতামূলক — প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
+          <span class="checks">${areaChecks(areas, [])}</span>
+          <small>ম্যানেজার/কালেক্টরের জন্য এলাকা বাধ্যতামূলক — ম্যানেজার সর্বোচ্চ ৫টি, কালেক্টর সর্বোচ্চ ২টি; প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
       </div>`,
       submitText: 'Account তৈরি করুন',
       onSubmit: async (fd) => {
         const role = String(fd.get('role'));
-        const areaRaw = String(fd.get('area_id') || '');
-        if (role !== 'admin' && !areaRaw) throw new Error('ম্যানেজার/কালেক্টরের জন্য এলাকা বাছতে হবে');
         const res = await api.users.create({
           full_name: String(fd.get('full_name')).trim(),
           email: String(fd.get('email')).trim(),
           password: String(fd.get('password')),
           role,
-          area_id: role === 'admin' ? null : Number(areaRaw),
+          area_ids: readAreaIds(fd, role),
         });
         toast(`${res.full_name}-এর account তৈরি হয়েছে (${label('role', res.role)})`);
         return res;
