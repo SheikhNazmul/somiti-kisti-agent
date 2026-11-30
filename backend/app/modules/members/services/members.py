@@ -6,8 +6,9 @@ from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.areas import repositories as area_repositories
 from app.modules.members import repositories
-from app.modules.members.models import AccountType, Member
+from app.modules.members.models import AccountType, Member, MemberStatus
 from app.modules.settings import services as settings_services
+from app.modules.users.models import User, UserRole
 from app.modules.members.schemas import (
     MemberBalanceOut,
     MemberCreate,
@@ -18,7 +19,11 @@ LOAN_TYPES = {AccountType.loan, AccountType.both}
 GATA_TYPES = {AccountType.gata, AccountType.both}
 
 
-async def create_member(session: AsyncSession, data: MemberCreate) -> Member:
+async def create_member(
+    session: AsyncSession, actor: User, data: MemberCreate
+) -> Member:
+    """Add a member: an admin's member is active at once, a manager's
+    is a proposal that waits for an admin's approval."""
     area = await area_repositories.get_area_by_id(session, data.area_id)
     if area is None:
         raise NotFoundError("Area not found")
@@ -32,6 +37,12 @@ async def create_member(session: AsyncSession, data: MemberCreate) -> Member:
         area_id=data.area_id,
         account_type=data.account_type,
         joined_on=data.joined_on,
+        status=(
+            MemberStatus.active
+            if actor.role == UserRole.admin
+            else MemberStatus.pending
+        ),
+        created_by=actor.id,
     )
     return await repositories.create_member(session, member)
 
@@ -50,7 +61,18 @@ async def list_members(
     account_type: AccountType | None = None,
     limit: int = 50,
     offset: int = 0,
+    status: MemberStatus | None = None,
+    viewer: User | None = None,
 ) -> list[Member]:
+    # No viewer (internal callers such as the chat tools) and
+    # collectors see active members only; a manager also sees his
+    # own proposals; an admin sees everyone.
+    only_active = viewer is None or viewer.role == UserRole.collector
+    include_own_for = (
+        viewer.id
+        if viewer is not None and viewer.role == UserRole.manager
+        else None
+    )
     return await repositories.list_members(
         session,
         search=search,
@@ -58,7 +80,30 @@ async def list_members(
         account_type=account_type,
         limit=limit,
         offset=offset,
+        status=status,
+        only_active=only_active,
+        include_own_for=include_own_for,
     )
+
+
+async def approve_member(session: AsyncSession, member_id: int) -> Member:
+    member = await get_member(session, member_id)
+    if member.status != MemberStatus.pending:
+        raise ConflictError("This member is not waiting for approval")
+    member.status = MemberStatus.active
+    await session.flush()
+    await session.refresh(member)
+    return member
+
+
+async def reject_member(session: AsyncSession, member_id: int) -> Member:
+    member = await get_member(session, member_id)
+    if member.status != MemberStatus.pending:
+        raise ConflictError("This member is not waiting for approval")
+    member.status = MemberStatus.rejected
+    await session.flush()
+    await session.refresh(member)
+    return member
 
 
 async def update_member(

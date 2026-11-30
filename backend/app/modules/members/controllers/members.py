@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, status
 
 from app.modules.members import services
-from app.modules.members.models import AccountType, Member
+from app.modules.members.models import AccountType, Member, MemberStatus
 from app.modules.members.schemas import (
     AccountTypeUpdate,
     MemberBalanceOut,
@@ -9,7 +9,12 @@ from app.modules.members.schemas import (
     MemberOut,
     MemberUpdate,
 )
-from app.modules.members.dependencies import SessionDep, AdminUser, CurrentUser
+from app.modules.members.dependencies import (
+    AdminOrManagerUser,
+    AdminUser,
+    CurrentUser,
+    SessionDep,
+)
 
 members_router = APIRouter(prefix="/members", tags=["members"])
 
@@ -18,9 +23,11 @@ members_router = APIRouter(prefix="/members", tags=["members"])
     "", response_model=MemberOut, status_code=status.HTTP_201_CREATED
 )
 async def create_member(
-    data: MemberCreate, session: SessionDep, admin: AdminUser
+    data: MemberCreate, session: SessionDep, actor: AdminOrManagerUser
 ) -> Member:
-    return await services.create_member(session, data)
+    # An admin's member is active at once; a manager's is a proposal
+    # that waits for an admin's approval (see the service).
+    return await services.create_member(session, actor, data)
 
 
 @members_router.get("", response_model=list[MemberOut])
@@ -30,6 +37,7 @@ async def list_members(
     search: str | None = None,
     area_id: int | None = None,
     account_type: AccountType | None = None,
+    status_filter: MemberStatus | None = Query(None, alias="status"),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -40,7 +48,23 @@ async def list_members(
         account_type=account_type,
         limit=limit,
         offset=offset,
+        status=status_filter,
+        viewer=current_user,
     )
+
+
+@members_router.post("/{member_id}/approve", response_model=MemberOut)
+async def approve_member(
+    member_id: int, session: SessionDep, admin: AdminUser
+) -> Member:
+    return await services.approve_member(session, member_id)
+
+
+@members_router.post("/{member_id}/reject", response_model=MemberOut)
+async def reject_member(
+    member_id: int, session: SessionDep, admin: AdminUser
+) -> Member:
+    return await services.reject_member(session, member_id)
 
 
 @members_router.get("/{member_id}", response_model=MemberOut)

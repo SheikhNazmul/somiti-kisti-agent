@@ -1,3 +1,4 @@
+import uuid
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -6,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.gata.models import GataGroup, GataGroupStatus, GataMember
 from app.modules.installments.models import Installment
 from app.modules.loans.models import Loan, LoanStatus
-from app.modules.members.models import AccountType, Member
+from app.modules.members.models import AccountType, Member, MemberStatus
 
 
 async def get_member_by_id(
@@ -28,8 +29,23 @@ async def list_members(
     account_type: AccountType | None = None,
     limit: int = 50,
     offset: int = 0,
+    status: MemberStatus | None = None,
+    only_active: bool = False,
+    include_own_for: uuid.UUID | None = None,
 ) -> list[Member]:
     query = select(Member)
+    # Who may see not-yet-approved members: an admin sees everyone
+    # (no visibility filter); a manager also sees his own proposals
+    # (include_own_for); everyone else sees active members only.
+    if only_active:
+        query = query.where(Member.status == MemberStatus.active)
+    elif include_own_for is not None:
+        query = query.where(
+            or_(
+                Member.status == MemberStatus.active,
+                Member.created_by == include_own_for,
+            )
+        )
     if search:
         pattern = f"%{search}%"
         query = query.where(
@@ -42,6 +58,8 @@ async def list_members(
         query = query.where(Member.area_id == area_id)
     if account_type is not None:
         query = query.where(Member.account_type == account_type)
+    if status is not None:
+        query = query.where(Member.status == status)
     query = query.order_by(Member.id).limit(limit).offset(offset)
     result = await session.scalars(query)
     return list(result.all())

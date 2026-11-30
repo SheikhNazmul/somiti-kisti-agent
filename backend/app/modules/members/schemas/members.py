@@ -1,9 +1,10 @@
+import uuid
 from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.modules.members.models import AccountType
+from app.modules.members.models import AccountType, MemberStatus
 
 
 class MemberCreate(BaseModel):
@@ -39,6 +40,8 @@ class MemberOut(BaseModel):
     account_type: AccountType
     joined_on: date
     is_active: bool
+    status: MemberStatus = MemberStatus.active
+    created_by: uuid.UUID | None = None
 
 
 class MemberBalanceOut(BaseModel):

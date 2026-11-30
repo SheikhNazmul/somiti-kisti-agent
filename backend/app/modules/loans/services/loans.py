@@ -6,7 +6,7 @@ from app.modules.loans.calculations import build_installments, loan_totals
 from app.modules.loans.models import Loan, LoanStatus
 from app.modules.loans.schemas import LoanCreate
 from app.modules.members import repositories as member_repositories
-from app.modules.members.models import AccountType
+from app.modules.members.models import AccountType, MemberStatus
 from app.modules.settings import services as settings_services
 
 
@@ -16,6 +16,8 @@ async def create_loan(session: AsyncSession, data: LoanCreate) -> Loan:
     )
     if member is None:
         raise NotFoundError("Member not found")
+    if member.status != MemberStatus.active:
+        raise ConflictError("This member is not approved yet")
     if member.account_type == AccountType.gata:
         raise ConflictError(
             "A gata-only member cannot take a loan"

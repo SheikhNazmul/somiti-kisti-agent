@@ -18,7 +18,7 @@ from app.modules.gata.schemas import (
     GataStatusOut,
 )
 from app.modules.members import repositories as member_repositories
-from app.modules.members.models import AccountType
+from app.modules.members.models import AccountType, MemberStatus
 from app.modules.users.models import User
 
 
@@ -81,6 +81,8 @@ async def add_member(
     member = await member_repositories.get_member_by_id(session, member_id)
     if member is None:
         raise NotFoundError("Member not found")
+    if member.status != MemberStatus.active:
+        raise ConflictError("This member is not approved yet")
     if member.account_type == AccountType.loan:
         raise ConflictError("A loan-only member cannot join a gata group")
     existing = await repositories.get_gata_member(

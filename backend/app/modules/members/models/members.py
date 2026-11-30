@@ -1,7 +1,9 @@
 import enum
+import uuid
 from datetime import date
 
 from sqlalchemy import Boolean, Date, Enum, ForeignKey, Integer, String
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimeStampMixin
@@ -11,6 +13,15 @@ class AccountType(str, enum.Enum):
     loan = "loan"
     gata = "gata"
     both = "both"
+
+
+class MemberStatus(str, enum.Enum):
+    # A manager's proposal waits as pending until an admin approves
+    # (active) or rejects it. Only active members can borrow or join
+    # a circle. Members an admin creates are active at once.
+    active = "active"
+    pending = "pending"
+    rejected = "rejected"
 
 
 class Member(Base, TimeStampMixin):
@@ -32,4 +43,12 @@ class Member(Base, TimeStampMixin):
     joined_on: Mapped[date] = mapped_column(Date, nullable=False)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
+    )
+    status: Mapped[MemberStatus] = mapped_column(
+        Enum(MemberStatus, name="member_status", native_enum=False, length=20),
+        nullable=False,
+        default=MemberStatus.active,
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
