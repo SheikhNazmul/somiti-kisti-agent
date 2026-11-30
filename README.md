@@ -111,6 +111,14 @@ docker compose exec backend python -m scripts.ingest_knowledge
 - The seed creates the demo accounts below plus demo areas, members, loans
   and a saving circle. Set `SEED_DEMO_DATA=false` in `.env` to seed only
   the accounts.
+- Optional: `backend/scripts/data/demo_data.sql` holds a fuller demo state
+  (users with areas, collected installments, a finished circle round with
+  its winner, a second circle that is still forming). Load it instead of
+  the seed, right after `alembic upgrade head` (bash / Git Bash):
+  `docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backend/scripts/data/demo_data.sql`,
+  then run the knowledge ingest. Extra accounts in it: managers
+  `tania@example.com`, `nusrat@example.com` (`manager123`) and collectors
+  `sabbir@example.com`, `mitu@example.com`, `jahid@example.com` (`collector123`).
 - The compose stack starts a local embedding service (Hugging Face Text
   Embeddings Inference with `intfloat/multilingual-e5-base`, 768
   dimensions; it listens on host port 8081), so the knowledge ingest works without any embedding API
