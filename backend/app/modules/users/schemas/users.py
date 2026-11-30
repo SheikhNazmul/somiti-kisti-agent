@@ -24,3 +24,20 @@ class UserOut(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class UserCreate(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8)
+    full_name: str = Field(min_length=3, max_length=120)
+    role: UserRole
+
+
+class UserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=3, max_length=120)
+    role: UserRole | None = None
+    is_active: bool | None = None
+
+
+class PasswordReset(BaseModel):
+    new_password: str = Field(min_length=8)

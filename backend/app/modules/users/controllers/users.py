@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
@@ -5,9 +6,16 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.db.session import SessionDep
 from app.modules.users import services
-from app.modules.users.dependencies import CurrentUser
+from app.modules.users.dependencies import AdminUser, CurrentUser
 from app.modules.users.models import User
-from app.modules.users.schemas import TokenOut, UserOut, UserRegister
+from app.modules.users.schemas import (
+    PasswordReset,
+    TokenOut,
+    UserCreate,
+    UserOut,
+    UserRegister,
+    UserUpdate,
+)
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -35,3 +43,40 @@ async def login(
 @auth_router.get("/me", response_model=UserOut)
 async def me(current_user: CurrentUser) -> User:
     return current_user
+
+
+users_router = APIRouter(prefix="/users", tags=["users"])
+
+
+@users_router.post(
+    "", response_model=UserOut, status_code=status.HTTP_201_CREATED
+)
+async def create_user(
+    data: UserCreate, session: SessionDep, admin: AdminUser
+) -> User:
+    return await services.create_user_with_role(session, data)
+
+
+@users_router.get("", response_model=list[UserOut])
+async def list_users(session: SessionDep, admin: AdminUser):
+    return await services.list_users(session)
+
+
+@users_router.patch("/{user_id}", response_model=UserOut)
+async def update_user(
+    user_id: uuid.UUID,
+    data: UserUpdate,
+    session: SessionDep,
+    admin: AdminUser,
+) -> User:
+    return await services.update_user(session, admin, user_id, data)
+
+
+@users_router.post("/{user_id}/reset-password", response_model=UserOut)
+async def reset_password(
+    user_id: uuid.UUID,
+    data: PasswordReset,
+    session: SessionDep,
+    admin: AdminUser,
+) -> User:
+    return await services.reset_password(session, user_id, data)

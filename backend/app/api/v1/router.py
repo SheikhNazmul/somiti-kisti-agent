@@ -10,7 +10,7 @@ from app.modules.installments.controllers import installments_router
 from app.modules.knowledge.controllers import knowledge_router
 from app.modules.loans.controllers import loans_router
 from app.modules.members.controllers import members_router
-from app.modules.users.controllers import auth_router
+from app.modules.users.controllers import auth_router, users_router
 
 api_router = APIRouter(prefix="/api/v1")
 
@@ -38,6 +38,7 @@ async def health_db(session: SessionDep) -> dict[str, str]:
 
 
 api_router.include_router(auth_router)
+api_router.include_router(users_router)
 api_router.include_router(areas_router)
 api_router.include_router(members_router)
 api_router.include_router(loans_router)
