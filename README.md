@@ -2,7 +2,7 @@
 
 A management system for a Bangladeshi savings-and-loan cooperative (somiti).
 It keeps the records of weekly loan installments and of a rotating group
-savings circle (Islamic Saving Circle), and adds a Bangla AI assistant that
+savings circle (সমিতি), and adds a Bangla AI assistant that
 answers staff questions from the live records and from the somiti's own rule
 book. The assistant is read-only: it can look up information, but it can
 never create a loan, record a payment, or change any record.
@@ -36,7 +36,7 @@ seconds.
   computes the total payable (principal + service charge) and the equal
   weekly amount, tracks due and paid installments, supports partial
   payments, and reports each member's balance.
-- **Islamic Saving Circle** — a group of members each save the same fixed
+- **সমিতি** — a group of members each save the same fixed
   amount every round. When every member has paid for a round, one member
   who has not won yet receives the whole pot, chosen by lottery. The system
   enforces the rules: members join only while a group is forming, payments
