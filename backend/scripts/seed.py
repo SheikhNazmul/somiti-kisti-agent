@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.config import get_settings
 from app.core.security import hash_password
@@ -63,18 +63,33 @@ async def seed_users(session) -> list[User]:
             await session.flush()
         users.append(user)
     settings = get_settings()
+    # Login lowercases the email it is given and every other write path
+    # stores emails lowercase, so the owner email is matched and stored
+    # lowercase too — a mixed-case OWNER_EMAIL would otherwise create an
+    # account that can never sign in.
+    owner_email = settings.OWNER_EMAIL.lower()
     owner = await session.scalar(
-        select(User).where(User.email == settings.OWNER_EMAIL)
+        select(User).where(func.lower(User.email) == owner_email)
     )
     if owner is None:
         owner = User(
-            email=settings.OWNER_EMAIL,
+            email=owner_email,
             password_hash=hash_password(settings.OWNER_PASSWORD),
             full_name="Sheikh Nazmul Islam",
             role=UserRole.admin,
         )
         session.add(owner)
         await session.flush()
+    else:
+        # Repair an existing row with this email (however it got there):
+        # normalize its email, restore the admin role and active flag,
+        # and keep its password in sync with OWNER_PASSWORD so the env
+        # value is always a working recovery path for the owner's own
+        # account.
+        owner.email = owner_email
+        owner.role = UserRole.admin
+        owner.is_active = True
+        owner.password_hash = hash_password(settings.OWNER_PASSWORD)
     users.append(owner)
     return users
 
