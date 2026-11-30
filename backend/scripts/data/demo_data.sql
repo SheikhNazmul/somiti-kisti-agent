@@ -1,4 +1,3 @@
-== dump ==
 --
 -- PostgreSQL database dump
 --
