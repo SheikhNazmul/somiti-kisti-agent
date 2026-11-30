@@ -94,3 +94,18 @@ async def loan_balance(
         .where(Loan.member_id == member_id)
     )
     return Decimal(total), Decimal(paid)
+
+
+async def unpaid_installments_for_member(
+    session: AsyncSession, member_id: int
+) -> list[Installment]:
+    return list(
+        await session.scalars(
+            select(Installment)
+            .join(Loan, Installment.loan_id == Loan.id)
+            .where(
+                Loan.member_id == member_id,
+                Installment.amount_paid < Installment.amount_due,
+            )
+        )
+    )

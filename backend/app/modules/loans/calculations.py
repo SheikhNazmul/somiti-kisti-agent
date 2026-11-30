@@ -25,12 +25,14 @@ def build_installments(
     service_charge_pct: Decimal,
     num_installments: int,
     start_date: date,
+    grace_days: int = 7,
 ) -> list[Installment]:
     """Build the weekly installment rows for a loan (rules S1 and S2).
 
     Every installment is total / num_installments, except the last one,
     which absorbs the rounding difference so the rows sum to the total.
-    The first installment is due one week after the start date.
+    The first installment is due after the grace period (the settings
+    page's grace days; the MRA minimum is 15), the rest follow weekly.
     """
     total, installment = loan_totals(
         principal, service_charge_pct, num_installments
@@ -45,7 +47,9 @@ def build_installments(
             Installment(
                 loan_id=loan_id,
                 number=number,
-                due_date=start_date + timedelta(weeks=number),
+                due_date=start_date
+                + timedelta(days=grace_days)
+                + timedelta(weeks=number - 1),
                 amount_due=amount_due,
                 amount_paid=Decimal("0"),
             )

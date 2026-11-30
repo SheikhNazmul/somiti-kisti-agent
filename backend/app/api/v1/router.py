@@ -11,6 +11,7 @@ from app.modules.installments.controllers import installments_router
 from app.modules.knowledge.controllers import knowledge_router
 from app.modules.loans.controllers import loans_router
 from app.modules.members.controllers import members_router
+from app.modules.settings.controllers import settings_router
 from app.modules.users.controllers import auth_router, users_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -48,3 +49,4 @@ api_router.include_router(installments_router)
 api_router.include_router(gata_router)
 api_router.include_router(chat_router)
 api_router.include_router(knowledge_router)
+api_router.include_router(settings_router)

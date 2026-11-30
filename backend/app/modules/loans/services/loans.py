@@ -7,6 +7,7 @@ from app.modules.loans.models import Loan, LoanStatus
 from app.modules.loans.schemas import LoanCreate
 from app.modules.members import repositories as member_repositories
 from app.modules.members.models import AccountType
+from app.modules.settings import services as settings_services
 
 
 async def create_loan(session: AsyncSession, data: LoanCreate) -> Loan:
@@ -24,13 +25,29 @@ async def create_loan(session: AsyncSession, data: LoanCreate) -> Loan:
     )
     if active is not None:
         raise ConflictError("Member already has an active loan")
+    settings = await settings_services.get_settings(session)
+    service_charge_pct = (
+        data.service_charge_pct
+        if data.service_charge_pct is not None
+        else settings.default_service_charge_pct
+    )
+    if service_charge_pct > settings.max_service_charge_pct:
+        raise ConflictError(
+            "The service charge is higher than the maximum in the "
+            "settings"
+        )
+    if data.num_installments > settings.max_term_installments:
+        raise ConflictError(
+            "The number of installments is higher than the maximum "
+            "term in the settings"
+        )
     total, installment_amount = loan_totals(
-        data.principal, data.service_charge_pct, data.num_installments
+        data.principal, service_charge_pct, data.num_installments
     )
     loan = Loan(
         member_id=data.member_id,
         principal=data.principal,
-        service_charge_pct=data.service_charge_pct,
+        service_charge_pct=service_charge_pct,
         total_payable=total,
         num_installments=data.num_installments,
         installment_amount=installment_amount,
@@ -41,9 +58,10 @@ async def create_loan(session: AsyncSession, data: LoanCreate) -> Loan:
     installments = build_installments(
         loan.id,
         data.principal,
-        data.service_charge_pct,
+        service_charge_pct,
         data.num_installments,
         data.start_date,
+        grace_days=settings.grace_days,
     )
     await repositories.add_installments(session, installments)
     await session.refresh(loan)

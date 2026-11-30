@@ -1,9 +1,13 @@
+from decimal import Decimal
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.areas import repositories as area_repositories
 from app.modules.members import repositories
 from app.modules.members.models import AccountType, Member
+from app.modules.settings import services as settings_services
 from app.modules.members.schemas import (
     MemberBalanceOut,
     MemberCreate,
@@ -113,9 +117,27 @@ async def get_balance(
 ) -> MemberBalanceOut:
     await get_member(session, member_id)
     total, paid = await repositories.loan_balance(session, member_id)
+    settings = await settings_services.get_settings(session)
+    today = today_dhaka()
+    late_fee_total = sum(
+        (
+            settings_services.compute_late_fee(
+                settings,
+                row.amount_due,
+                row.amount_paid,
+                row.due_date,
+                today,
+            )
+            for row in await repositories.unpaid_installments_for_member(
+                session, member_id
+            )
+        ),
+        Decimal("0"),
+    )
     return MemberBalanceOut(
         member_id=member_id,
         loan_total=total,
         total_paid=paid,
         remaining=total - paid,
+        late_fee_total=late_fee_total,
     )

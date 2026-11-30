@@ -9,7 +9,11 @@ from app.modules.loans.models import LoanStatus
 class LoanCreate(BaseModel):
     member_id: int
     principal: Decimal = Field(gt=0)
-    service_charge_pct: Decimal = Field(ge=0, le=50)
+    # Optional: when omitted, the settings page's default service
+    # charge applies. The settings also cap the term and the charge.
+    service_charge_pct: Decimal | None = Field(
+        default=None, ge=0, le=50
+    )
     num_installments: int = Field(gt=0)
     start_date: date
 

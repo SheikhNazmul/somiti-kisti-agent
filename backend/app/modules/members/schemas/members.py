@@ -46,3 +46,6 @@ class MemberBalanceOut(BaseModel):
     loan_total: Decimal
     total_paid: Decimal
     remaining: Decimal
+    # Sum of the late fees the member's overdue installments carry
+    # today, per the settings page's late-fee rule (0 when it is off).
+    late_fee_total: Decimal = Decimal("0")

@@ -9,6 +9,7 @@ from app.modules.installments import repositories
 from app.modules.installments.models import Installment, PaymentMethod
 from app.modules.loans import repositories as loan_repositories
 from app.modules.loans.models import LoanStatus
+from app.modules.settings import services as settings_services
 from app.modules.users.models import User
 
 
@@ -17,9 +18,16 @@ async def list_due(
     on_date: date | None = None,
     area_id: int | None = None,
 ) -> list[Installment]:
-    return await repositories.list_due(
+    rows = await repositories.list_due(
         session, on_date or date.today(), area_id=area_id
     )
+    settings = await settings_services.get_settings(session)
+    today = today_dhaka()
+    for row in rows:
+        row.late_fee = settings_services.compute_late_fee(
+            settings, row.amount_due, row.amount_paid, row.due_date, today
+        )
+    return rows
 
 
 async def pay_installment(
