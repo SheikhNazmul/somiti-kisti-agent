@@ -53,6 +53,7 @@ export function renderLogin(root, { onLoggedIn }) {
             <button class="btn btn-black btn-lg btn-block" type="submit" id="login-btn">লগইন করুন ${icon('arrow', 18)}</button>
           </form>
           <p class="tiny muted">সমস্যা হলে আপনার সমিতির অ্যাডমিনের সাথে যোগাযোগ করুন।</p>
+          <a class="tiny land-back" href="#/">← Kisti Apa পরিচিতি</a>
         </section>
       </div>
     </div>`;

@@ -4,6 +4,7 @@ import { session, can } from './session.js';
 import { invalidate } from './data.js';
 import { esc, icon, initials, label, errorText } from './ui.js';
 import { renderLogin } from './views/login.js';
+import { renderLanding } from './views/landing.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderMembers } from './views/members.js';
 import { renderMemberDetail } from './views/member-detail.js';
@@ -108,6 +109,10 @@ async function route() {
 
   if (!tokenStore.get()) {
     shellMounted = false;
+    if (hash === '' || hash === '#' || hash === '#/') {
+      renderLanding(app);
+      return;
+    }
     if (hash !== '#/login') { history.replaceState(null, '', '#/login'); }
     renderLogin(app, {
       onLoggedIn: () => {
