@@ -28,6 +28,51 @@ function readAreaIds(fd, role) {
   }
   return ids;
 }
+// Supervisor picker for a collector: active managers only, and when
+// areas are picked, only managers covering at least one of them.
+function supervisorOptions(users, areas, selectedId, areaIds) {
+  const wanted = new Set((areaIds || []).map(Number));
+  const managers = users.filter((x) => x.role === 'manager' && x.is_active)
+    .filter((x) => {
+      if (!wanted.size) return true;
+      const his = x.area_ids && x.area_ids.length ? x.area_ids : (x.area_id ? [x.area_id] : []);
+      return his.some((id) => wanted.has(Number(id)));
+    });
+  const nameOf = (id) => {
+    const a = areas.find((x) => x.id === Number(id));
+    return a ? a.name : '';
+  };
+  return options([
+    { value: '', text: '— সুপারভাইজার বাছুন —' },
+    ...managers.map((x) => {
+      const his = x.area_ids && x.area_ids.length ? x.area_ids : (x.area_id ? [x.area_id] : []);
+      const names = his.map(nameOf).filter(Boolean).join(', ');
+      return { value: x.id, text: names ? `${x.full_name} (${names})` : x.full_name };
+    }),
+  ], selectedId || '');
+}
+// Show/refresh the supervisor field inside an open user modal: it
+// belongs to collectors only, and its list follows the ticked areas.
+function wireSupervisor(modal, users, areas) {
+  const root = modal.el || document.getElementById('modal-root').lastElementChild;
+  if (!root) return;
+  const wrap = root.querySelector('[data-sup-wrap]');
+  const select = root.querySelector('[name="manager_id"]');
+  const roleSelect = root.querySelector('[name="role"]');
+  if (!wrap || !select || !roleSelect) return;
+  const refresh = () => {
+    const role = roleSelect.value;
+    wrap.style.display = role === 'collector' ? '' : 'none';
+    if (role !== 'collector') return;
+    const checked = [...root.querySelectorAll('input[name="area_ids"]:checked')].map((i) => Number(i.value));
+    const keep = select.value;
+    select.innerHTML = supervisorOptions(users, areas, keep, checked);
+    if ([...select.options].some((o) => o.value === keep)) select.value = keep;
+  };
+  roleSelect.addEventListener('change', refresh);
+  root.querySelectorAll('input[name="area_ids"]').forEach((i) => i.addEventListener('change', refresh));
+  refresh();
+}
 
 function roleBadge(role) {
   const cls = role === 'admin' ? 'b-green' : role === 'manager' ? 'b-blue' : 'b-grey';
@@ -57,6 +102,7 @@ export async function renderUsers(view, _params, isCurrent) {
   const listEl = view.querySelector('#u-list');
   const meId = session.user ? session.user.id : null;
   let areas = [];
+  let allUsers = [];
   try { areas = await api.areas.list(); } catch { areas = []; }
   const areaName = (id) => {
     const a = areas.find((x) => x.id === id);
@@ -73,6 +119,8 @@ export async function renderUsers(view, _params, isCurrent) {
     try {
       const users = await api.users.list();
       if (!isCurrent()) return;
+      allUsers = users;
+      const byId = new Map(users.map((x) => [x.id, x]));
       if (!users.length) {
         listEl.innerHTML = emptyState('কোনো ব্যবহারকারী নেই।', 'users');
         return;
@@ -82,7 +130,7 @@ export async function renderUsers(view, _params, isCurrent) {
           <div class="avatar ${u.is_active ? 'green' : ''}" style="${u.is_active ? '' : 'background:#C9C3BA'}">${esc(initials(u.full_name))}</div>
           <div class="grow">
             <div class="title">${esc(u.full_name)} ${u.is_active ? '' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'} ${u.id === meId ? '<span class="badge b-green">আপনি</span>' : ''}</div>
-            <div class="meta"><span>${esc(u.email)}</span>${userAreaNames(u).length ? `<span>এলাকা: ${esc(userAreaNames(u).join(', '))}</span>` : ''}</div>
+            <div class="meta"><span>${esc(u.email)}</span>${userAreaNames(u).length ? `<span>এলাকা: ${esc(userAreaNames(u).join(', '))}</span>` : ''}${u.role === 'collector' && u.manager_id && byId.get(u.manager_id) ? `<span>সুপারভাইজার: ${esc(byId.get(u.manager_id).full_name)}</span>` : ''}</div>
           </div>
           ${roleBadge(u.role)}
           <div class="actions">
@@ -116,16 +164,24 @@ export async function renderUsers(view, _params, isCurrent) {
           <label class="field full"><span>এলাকা (ম্যানেজার/কালেক্টরের জন্য)</span>
             <span class="checks">${areaChecks(areas, u.area_ids && u.area_ids.length ? u.area_ids : (u.area_id ? [u.area_id] : []))}</span>
             <small>ম্যানেজার সর্বোচ্চ ৫টি, কালেক্টর সর্বোচ্চ ২টি এলাকা — প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
+          <label class="field full" data-sup-wrap><span>সুপারভাইজার (ম্যানেজার)</span>
+            <select class="select" name="manager_id">${supervisorOptions(users, areas, u.manager_id, u.area_ids && u.area_ids.length ? u.area_ids : (u.area_id ? [u.area_id] : []))}</select>
+            <small>কালেক্টর কার অধীনে কাজ করবে — সুপারভাইজারকে কালেক্টরের এলাকাগুলোর অন্তত একটায় থাকতে হবে।</small></label>
         </div>`,
         submitText: 'সংরক্ষণ করুন',
         onSubmit: async (fd) => {
           const role = String(fd.get('role'));
-          const payload = { role, area_ids: readAreaIds(fd, role) };
+          const payload = {
+            role,
+            area_ids: readAreaIds(fd, role),
+            manager_id: role === 'collector' ? (String(fd.get('manager_id') || '') || null) : null,
+          };
           const res = await api.users.update(u.id, payload);
           toast(`${u.full_name}-এর role এখন ${label('role', res.role)}`);
           return res;
         },
       });
+      wireSupervisor(m, users, areas);
       const res = await m.done;
       if (res && isCurrent()) reload();
     }));
@@ -185,6 +241,9 @@ export async function renderUsers(view, _params, isCurrent) {
         <label class="field"><span>এলাকা</span>
           <span class="checks">${areaChecks(areas, [])}</span>
           <small>ম্যানেজার/কালেক্টরের জন্য এলাকা বাধ্যতামূলক — ম্যানেজার সর্বোচ্চ ৫টি, কালেক্টর সর্বোচ্চ ২টি; প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
+        <label class="field" data-sup-wrap><span>সুপারভাইজার (ম্যানেজার)</span>
+          <select class="select" name="manager_id">${supervisorOptions(allUsers, areas, null, [])}</select>
+          <small>কালেক্টর কার অধীনে কাজ করবে — এলাকা বাছলে শুধু সেই এলাকার ম্যানেজাররাই আসবে।</small></label>
       </div>`,
       submitText: 'Account তৈরি করুন',
       onSubmit: async (fd) => {
@@ -195,11 +254,13 @@ export async function renderUsers(view, _params, isCurrent) {
           password: String(fd.get('password')),
           role,
           area_ids: readAreaIds(fd, role),
+          manager_id: role === 'collector' ? (String(fd.get('manager_id') || '') || null) : null,
         });
         toast(`${res.full_name}-এর account তৈরি হয়েছে (${label('role', res.role)})`);
         return res;
       },
     });
+    wireSupervisor(m, allUsers, areas);
     const res = await m.done;
     if (res && isCurrent()) reload();
   });
