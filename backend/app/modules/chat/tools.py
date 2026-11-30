@@ -2,9 +2,11 @@ from datetime import date, timedelta
 from typing import Any
 
 from google.genai import types
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
+from app.modules.areas import repositories as area_repositories
 from app.modules.gata import repositories as gata_repositories
 from app.modules.gata import services as gata_services
 from app.modules.installments import repositories as installment_repositories
@@ -12,6 +14,8 @@ from app.modules.installments import services as installment_services
 from app.modules.knowledge import services as knowledge_services
 from app.modules.loans import repositories as loan_repositories
 from app.modules.members import services as member_services
+from app.modules.users import repositories as user_repositories
+from app.modules.users.models import User, UserRole, user_areas
 
 # Read-only tools the chat assistant may call to answer with real data.
 # The model never touches the database itself: it asks for a tool by name,
@@ -21,7 +25,9 @@ TOOL_DECLARATIONS = [
         name="find_member",
         description=(
             "Find somiti members by name or phone number. Use this first "
-            "when a question mentions a member by name, to get the member id."
+            "when a question mentions a member by name, to get the member id. "
+            "Each result also includes the member's area name and the "
+            "collectors responsible for that area."
         ),
         parameters=types.Schema(
             type=types.Type.OBJECT,
@@ -52,7 +58,10 @@ TOOL_DECLARATIONS = [
         name="list_due_installments",
         description=(
             "List installments that are due and not fully paid, optionally "
-            "for one area. Returns the total count and the first few items."
+            "for one area. Returns the total count and the first few items. "
+            "Each item includes the member's area and the collectors "
+            "responsible for that area, so a defaulter can be named "
+            "together with their collector."
         ),
         parameters=types.Schema(
             type=types.Type.OBJECT,
@@ -132,34 +141,79 @@ TOOL_DECLARATIONS = [
 ]
 
 
+async def _area_context(session: AsyncSession, area_id: int) -> dict:
+    """Area name plus the active collectors who cover the area.
+
+    Members are not tied to one collector directly — collectors cover
+    areas — so "whose member is this" is answered through the area.
+    """
+    area = await area_repositories.get_area_by_id(session, area_id)
+    rows = await session.scalars(
+        select(User)
+        .join(user_areas, user_areas.c.user_id == User.id)
+        .where(
+            user_areas.c.area_id == area_id,
+            User.role == UserRole.collector,
+            User.is_active.is_(True),
+        )
+    )
+    collectors = []
+    for collector in rows.all():
+        supervisor = None
+        if collector.manager_id is not None:
+            manager = await user_repositories.get_user_by_id(
+                session, collector.manager_id
+            )
+            supervisor = manager.full_name if manager else None
+        collectors.append(
+            {"name": collector.full_name, "supervisor": supervisor}
+        )
+    return {
+        "area_name": area.name if area else None,
+        "collectors": collectors,
+    }
+
+
 async def _find_member(session: AsyncSession, args: dict[str, Any]) -> dict:
     members = await member_services.list_members(
         session, search=str(args["search"]), limit=5
     )
-    return {
-        "members": [
+    results = []
+    for member in members:
+        context = await _area_context(session, member.area_id)
+        results.append(
             {
                 "id": member.id,
                 "full_name": member.full_name,
                 "phone": member.phone,
                 "area_id": member.area_id,
+                "area_name": context["area_name"],
+                "collectors": context["collectors"],
                 "account_type": member.account_type.value,
             }
-            for member in members
-        ]
-    }
+        )
+    return {"members": results}
 
 
 async def _get_member_balance(
     session: AsyncSession, args: dict[str, Any]
 ) -> dict:
     balance = await member_services.get_balance(session, int(args["member_id"]))
-    return {
+    result = {
         "member_id": balance.member_id,
         "loan_total": str(balance.loan_total),
         "total_paid": str(balance.total_paid),
         "remaining": str(balance.remaining),
     }
+    try:
+        member = await member_services.get_member(session, balance.member_id)
+        context = await _area_context(session, member.area_id)
+        result["member_name"] = member.full_name
+        result["area_name"] = context["area_name"]
+        result["collectors"] = context["collectors"]
+    except AppError:
+        pass
+    return result
 
 
 async def _list_due_installments(
@@ -170,6 +224,7 @@ async def _list_due_installments(
         session, area_id=int(area_id) if area_id is not None else None
     )
     items = []
+    context_cache: dict[int, dict] = {}
     for installment in due[:10]:
         loan = await loan_repositories.get_loan_by_id(
             session, installment.loan_id
@@ -177,9 +232,18 @@ async def _list_due_installments(
         member = None
         if loan is not None:
             member = await member_services.get_member(session, loan.member_id)
+        context = {"area_name": None, "collectors": []}
+        if member is not None:
+            if member.area_id not in context_cache:
+                context_cache[member.area_id] = await _area_context(
+                    session, member.area_id
+                )
+            context = context_cache[member.area_id]
         items.append(
             {
                 "member_name": member.full_name if member else None,
+                "area_name": context["area_name"],
+                "collectors": context["collectors"],
                 "loan_id": installment.loan_id,
                 "due_date": installment.due_date.isoformat(),
                 "amount_due": str(installment.amount_due),
