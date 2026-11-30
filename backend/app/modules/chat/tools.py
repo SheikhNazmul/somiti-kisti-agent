@@ -103,7 +103,7 @@ TOOL_DECLARATIONS = [
         name="get_collection_summary",
         description=(
             "Get the total money collected in a period: loan installments "
-            "paid plus gata (Islamic Saving Circle) payments, each part "
+            "paid plus gata (সমিতি) payments, each part "
             "and the grand total. Use this for questions like 'how much "
             "was collected this week / today / this month in total'. "
             "period is one of: today, last_7_days, this_month, custom. "

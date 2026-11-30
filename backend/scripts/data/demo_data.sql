@@ -45,7 +45,7 @@ ALTER TABLE somiti.areas ENABLE TRIGGER ALL;
 ALTER TABLE somiti.gata_groups DISABLE TRIGGER ALL;
 
 COPY somiti.gata_groups (id, name, amount, frequency, total_slots, start_date, status, created_at, updated_at) FROM stdin;
-1	Shondhani Gata Group	1000.00	weekly	41	2026-09-06	running	2026-11-30 05:37:42.556884+00	2026-11-30 05:37:42.556884+00
+1	Shondhani Somiti Group	1000.00	weekly	41	2026-09-06	running	2026-11-30 05:37:42.556884+00	2026-11-30 05:37:42.556884+00
 2	Notun Asha Gata Group	500.00	weekly	8	2026-12-05	forming	2026-11-30 08:46:01.662954+00	2026-11-30 08:46:01.662954+00
 \.
 
