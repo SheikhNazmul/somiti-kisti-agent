@@ -149,6 +149,13 @@ export const api = {
     me: () => request('/auth/me', { retries: 3 }),
   },
 
+  users: {
+    list: () => request('/users'),
+    create: (data) => request('/users', { method: 'POST', json: data }),
+    update: (id, data) => request(`/users/${id}`, { method: 'PATCH', json: data }),
+    resetPassword: (id, newPassword) => request(`/users/${id}/reset-password`, { method: 'POST', json: { new_password: newPassword } }),
+  },
+
   areas: {
     list: () => request('/areas'),
     get: (id) => request(`/areas/${id}`),

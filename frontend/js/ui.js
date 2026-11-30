@@ -155,6 +155,9 @@ const KNOWN = [
   [/member is not in this group/i, 'এই সদস্য এই গ্রুপে নেই।'],
   [/conflicts with existing data/i, 'এই তথ্য আগে থেকেই আছে (যেমন একই ফোন নম্বর বা একই নাম)।'],
   [/not found/i, 'তথ্য খুঁজে পাওয়া যায়নি।'],
+  [/email already registered/i, 'এই ইমেইল দিয়ে আগেই একটি account আছে।'],
+  [/at least one active admin/i, 'কমপক্ষে একজন সক্রিয় অ্যাডমিন থাকতেই হবে।'],
+  [/cannot deactivate your own/i, 'নিজের account নিজে নিষ্ক্রিয় করা যায় না।'],
 ];
 
 export function errorText(err) {

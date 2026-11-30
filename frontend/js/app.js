@@ -1,6 +1,6 @@
 // Entry point: session bootstrap, app shell and hash router.
 import { onUnauthorized, tokenStore } from './api.js';
-import { session } from './session.js';
+import { session, can } from './session.js';
 import { invalidate } from './data.js';
 import { esc, icon, initials, label, errorText } from './ui.js';
 import { renderLogin } from './views/login.js';
@@ -10,6 +10,7 @@ import { renderMemberDetail } from './views/member-detail.js';
 import { renderLoans } from './views/loans.js';
 import { renderGata, renderGataDetail } from './views/gata.js';
 import { renderChat } from './views/chat.js';
+import { renderUsers } from './views/users.js';
 
 const app = document.getElementById('app');
 
@@ -19,6 +20,7 @@ const NAV = [
   { hash: '#/loans', text: 'ঋণ ও বকেয়া', short: 'কিস্তি', ic: 'wallet' },
   { hash: '#/gata', text: 'গাতা গ্রুপ', short: 'গাতা', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
+  { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
 ];
 
 const ROUTES = [
@@ -29,6 +31,7 @@ const ROUTES = [
   { re: /^#\/gata$/, view: renderGata },
   { re: /^#\/gata\/(\d+)$/, view: renderGataDetail },
   { re: /^#\/chat$/, view: renderChat },
+  { re: /^#\/users$/, view: renderUsers },
 ];
 
 let renderSeq = 0;
@@ -48,7 +51,7 @@ function mountShell() {
       <aside class="sidebar">
         ${brandHTML()}
         <nav class="nav" aria-label="প্রধান মেনু">
-          ${NAV.map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic)}<span>${n.text}</span></a>`).join('')}
+          ${NAV.filter((n) => !n.adminOnly || can.manageUsers()).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic)}<span>${n.text}</span></a>`).join('')}
         </nav>
         <div class="side-foot">
           <div class="user-card">
@@ -72,7 +75,7 @@ function mountShell() {
         <main class="main" id="view" tabindex="-1"></main>
       </div>
       <nav class="bottom-nav" aria-label="মোবাইল মেনু">
-        ${NAV.map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic, 20)}<span>${n.short}</span></a>`).join('')}
+        ${NAV.filter((n) => !n.adminOnly || can.manageUsers()).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic, 20)}<span>${n.short}</span></a>`).join('')}
         <a href="#/logout" data-logout>${icon('logout', 20)}<span>বের হন</span></a>
       </nav>
     </div>`;

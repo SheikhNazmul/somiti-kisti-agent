@@ -42,4 +42,5 @@ export const can = {
   manageGata: is('admin'),                 // create group, add member, start, payout
   chat: is('admin', 'manager', 'collector'),
   ingest: is('admin'),                     // POST /knowledge/ingest
+  manageUsers: is('admin'),                // /users: create accounts, roles, password resets
 };
