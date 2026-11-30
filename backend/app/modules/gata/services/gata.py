@@ -149,6 +149,9 @@ async def record_payment(
         amount=group.amount,
         paid_on=today_dhaka(),
         collected_by=current_user.id,
+        payment_method=data.payment_method,
+        transaction_id=data.transaction_id,
+        sender_number=data.sender_number,
     )
     await repositories.add_payment(session, payment)
     await session.refresh(payment)

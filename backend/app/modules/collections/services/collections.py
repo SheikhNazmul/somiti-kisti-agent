@@ -57,11 +57,10 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
         collectors = await repositories.list_active_collectors(
             session, area_id=actor.area_id
         )
-        managers = [
-            manager
-            for manager in await repositories.list_active_managers(session)
-            if manager.area_id != actor.area_id
-        ]
+        # Manager-level totals are admin-only information: a manager
+        # never receives other managers' figures, not even their own
+        # row as a comparison — only his own area's collectors.
+        managers = []
     else:
         collectors = await repositories.list_active_collectors(session)
         managers = await repositories.list_active_managers(session)

@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { can } from '../session.js';
 import { getAllMembers, byId, invalidate } from '../data.js';
+import { paymentMethodFields, wirePaymentMethod, readPaymentMethod } from '../actions.js';
 import {
   esc, icon, money, num, fmtDate, todayISO, gataStatusBadge, label, LABELS, options,
   skeletonRows, emptyState, errorState, openModal, confirmDialog, toast, initials,
@@ -263,16 +264,18 @@ export async function renderGataDetail(view, params, isCurrent) {
           <select class="select" name="member_id" required>${options(opts, presetMember ?? unpaid[0])}</select></label>
         <label class="field"><span>রাউন্ড নম্বর</span>
           <input class="input" name="round_number" type="number" min="1" step="1" required value="${esc(status.current_round)}" inputmode="numeric">
-          <small>বর্তমান রাউন্ড: ${num(status.current_round)}</small></label>`,
+          <small>বর্তমান রাউন্ড: ${num(status.current_round)}</small></label>
+        ${paymentMethodFields()}`,
       submitText: 'জমা নিশ্চিত করুন',
       onSubmit: async (fd) => {
         const memberId = Number(fd.get('member_id'));
         const round = Number(fd.get('round_number'));
-        const p = await api.gata.pay(id, memberId, round);
+        const p = await api.gata.pay(id, memberId, round, readPaymentMethod(fd));
         toast(`${nameOf(memberId)}: রাউন্ড ${num(p.round_number)}-এর ${money(p.amount)} জমা হয়েছে`);
         return true;
       },
     });
+    wirePaymentMethod(mdl.el);
     if (await mdl.done) reload();
   }
   const payBtn = $('pay');

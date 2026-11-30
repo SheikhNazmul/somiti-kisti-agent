@@ -187,7 +187,8 @@ export const api = {
   installments: {
     // date = YYYY-MM-DD: unpaid installments due on or before that date.
     due: (params) => request('/installments/due', { params }),
-    pay: (id, amount) => request(`/installments/${id}/pay`, { method: 'POST', json: { amount } }),
+    // payload: { amount, payment_method, transaction_id?, sender_number? }
+    pay: (id, payload) => request(`/installments/${id}/pay`, { method: 'POST', json: payload }),
   },
 
   collections: {
@@ -203,10 +204,10 @@ export const api = {
     create: (data) => request('/gata/groups', { method: 'POST', json: data }),
     addMember: (id, memberId) => request(`/gata/groups/${id}/members`, { method: 'POST', json: { member_id: memberId } }),
     start: (id) => request(`/gata/groups/${id}/start`, { method: 'POST' }),
-    // Only member + round: the backend records the group's fixed amount itself.
-    pay: (id, memberId, roundNumber) => request(`/gata/groups/${id}/payments`, {
+    // Only member + round + how the money arrived: the backend records the group's fixed amount itself.
+    pay: (id, memberId, roundNumber, payment = {}) => request(`/gata/groups/${id}/payments`, {
       method: 'POST',
-      json: { member_id: memberId, round_number: roundNumber },
+      json: { member_id: memberId, round_number: roundNumber, ...payment },
     }),
     payout: (id) => request(`/gata/groups/${id}/payout`, { method: 'POST', timeout: 45000 }),
     status: (id) => request(`/gata/groups/${id}/status`),

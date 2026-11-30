@@ -2,7 +2,9 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.modules.installments.models import PaymentMethod
 
 
 class InstallmentOut(BaseModel):
@@ -16,7 +18,23 @@ class InstallmentOut(BaseModel):
     amount_paid: Decimal
     paid_on: date | None
     collected_by: uuid.UUID | None
+    payment_method: PaymentMethod
+    transaction_id: str | None
+    sender_number: str | None
 
 
 class InstallmentPay(BaseModel):
     amount: Decimal = Field(gt=0)
+    payment_method: PaymentMethod = PaymentMethod.cash
+    transaction_id: str | None = Field(default=None, max_length=64)
+    sender_number: str | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def _require_transaction_id_for_mobile(self):
+        if self.payment_method != PaymentMethod.cash and not (
+            self.transaction_id and self.transaction_id.strip()
+        ):
+            raise ValueError(
+                "A transaction ID is required for bKash/Nagad payments"
+            )
+        return self

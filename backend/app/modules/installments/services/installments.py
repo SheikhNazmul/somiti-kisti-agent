@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.installments import repositories
-from app.modules.installments.models import Installment
+from app.modules.installments.models import Installment, PaymentMethod
 from app.modules.loans import repositories as loan_repositories
 from app.modules.loans.models import LoanStatus
 from app.modules.users.models import User
@@ -27,6 +27,9 @@ async def pay_installment(
     installment_id: int,
     amount: Decimal,
     current_user: User,
+    payment_method: PaymentMethod = PaymentMethod.cash,
+    transaction_id: str | None = None,
+    sender_number: str | None = None,
 ) -> Installment:
     installment = await repositories.get_installment_by_id(
         session, installment_id
@@ -38,6 +41,9 @@ async def pay_installment(
         raise ConflictError("Payment is more than the amount due")
     installment.amount_paid += amount
     installment.collected_by = current_user.id
+    installment.payment_method = payment_method
+    installment.transaction_id = transaction_id
+    installment.sender_number = sender_number
     if installment.amount_paid == installment.amount_due:
         installment.paid_on = today_dhaka()
     await session.flush()

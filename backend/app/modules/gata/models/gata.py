@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimeStampMixin
+from app.modules.installments.models import PaymentMethod
 
 
 class GataGroupStatus(str, enum.Enum):
@@ -120,4 +121,16 @@ class GataPayment(Base, TimeStampMixin):
     paid_on: Mapped[date] = mapped_column(Date, nullable=False)
     collected_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    payment_method: Mapped[PaymentMethod] = mapped_column(
+        Enum(PaymentMethod, name="payment_method", native_enum=False, length=10),
+        nullable=False,
+        default=PaymentMethod.cash,
+        server_default=PaymentMethod.cash.value,
+    )
+    transaction_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    sender_number: Mapped[str | None] = mapped_column(
+        String(20), nullable=True
     )

@@ -2,9 +2,9 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.modules.gata.models import GataFrequency, GataGroupStatus
+from app.modules.gata.models import GataFrequency, GataGroupStatus, PaymentMethod
 
 
 class GataGroupCreate(BaseModel):
@@ -45,6 +45,19 @@ class GataMemberOut(BaseModel):
 class GataPaymentCreate(BaseModel):
     member_id: int
     round_number: int = Field(ge=1)
+    payment_method: PaymentMethod = PaymentMethod.cash
+    transaction_id: str | None = Field(default=None, max_length=64)
+    sender_number: str | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def _require_transaction_id_for_mobile(self):
+        if self.payment_method != PaymentMethod.cash and not (
+            self.transaction_id and self.transaction_id.strip()
+        ):
+            raise ValueError(
+                "A transaction ID is required for bKash/Nagad payments"
+            )
+        return self
 
 
 class GataPaymentOut(BaseModel):
@@ -57,6 +70,9 @@ class GataPaymentOut(BaseModel):
     amount: Decimal
     paid_on: date
     collected_by: UUID | None
+    payment_method: PaymentMethod
+    transaction_id: str | None
+    sender_number: str | None
 
 
 class GataPayoutOut(BaseModel):

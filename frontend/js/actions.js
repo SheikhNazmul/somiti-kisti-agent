@@ -6,6 +6,53 @@ import {
   esc, money, fmtDate, todayISO, toNumber, label, options, openModal, toast, LABELS,
 } from './ui.js';
 
+/* ------------ how a payment arrived: cash, or manual bKash / Nagad ------------ */
+export function paymentMethodFields() {
+  return `
+    <label class="field">
+      <span>টাকা নেওয়ার মাধ্যম</span>
+      <select class="select" name="payment_method" id="pay-method">
+        <option value="cash">হাতে নগদ (Cash)</option>
+        <option value="bkash">বিকাশ (bKash)</option>
+        <option value="nagad">নগদ (Nagad)</option>
+      </select>
+    </label>
+    <div id="pay-mobile" style="display:none">
+      <label class="field">
+        <span>ট্রান্স্যাকশন আইডি (TrxID)</span>
+        <input class="input" name="transaction_id" placeholder="যেমন: 9HX7ABC123">
+      </label>
+      <label class="field">
+        <span>যে নম্বর থেকে পাঠিয়েছে</span>
+        <input class="input" name="sender_number" inputmode="tel" placeholder="01XXXXXXXXX">
+      </label>
+    </div>`;
+}
+
+/** Show the TrxID / sender fields only when bKash or Nagad is chosen. */
+export function wirePaymentMethod(modalEl) {
+  const sel = modalEl.querySelector('#pay-method');
+  const box = modalEl.querySelector('#pay-mobile');
+  if (!sel || !box) return;
+  sel.addEventListener('change', () => {
+    const mobile = sel.value !== 'cash';
+    box.style.display = mobile ? '' : 'none';
+    const trx = box.querySelector('[name="transaction_id"]');
+    if (trx) trx.required = mobile;
+  });
+}
+
+/** Read the payment fields out of a submitted dialog form. */
+export function readPaymentMethod(fd) {
+  const method = String(fd.get('payment_method') || 'cash');
+  const out = { payment_method: method };
+  if (method !== 'cash') {
+    out.transaction_id = String(fd.get('transaction_id') || '').trim();
+    out.sender_number = String(fd.get('sender_number') || '').trim() || null;
+  }
+  return out;
+}
+
 /* ------------ collect an installment (POST /installments/{id}/pay) ------------ */
 export function collectInstallmentDialog({ inst, member, loan }) {
   const remaining = toNumber(inst.amount_due) - toNumber(inst.amount_paid);
@@ -24,7 +71,8 @@ export function collectInstallmentDialog({ inst, member, loan }) {
       <span>জমার পরিমাণ (৳)</span>
       <input class="input" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="${remaining}" value="${remaining}" required>
       <small>বাকি টাকার চেয়ে বেশি নেওয়া যাবে না।</small>
-    </label>`;
+    </label>
+    ${paymentMethodFields()}`;
   const m = openModal({
     title: 'কিস্তি আদায়',
     sub: 'টাকা হাতে পেয়ে তারপর নিশ্চিত করুন।',
@@ -32,12 +80,13 @@ export function collectInstallmentDialog({ inst, member, loan }) {
     submitText: 'আদায় নিশ্চিত করুন',
     onSubmit: async (fd) => {
       const amount = String(fd.get('amount') || '').trim();
-      const res = await api.installments.pay(inst.id, amount);
+      const res = await api.installments.pay(inst.id, { amount, ...readPaymentMethod(fd) });
       toast(`আদায় হয়েছে: ${money(amount)} · মোট জমা ${money(res.amount_paid)}`);
       invalidate('loans');
       return res;
     },
   });
+  wirePaymentMethod(m.el);
   return m.done;
 }
 

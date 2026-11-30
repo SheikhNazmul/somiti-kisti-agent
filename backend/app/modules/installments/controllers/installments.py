@@ -30,5 +30,11 @@ async def pay_installment(
     current_user: CurrentUser,
 ) -> Installment:
     return await services.pay_installment(
-        session, installment_id, data.amount, current_user
+        session,
+        installment_id,
+        data.amount,
+        current_user,
+        payment_method=data.payment_method,
+        transaction_id=data.transaction_id,
+        sender_number=data.sender_number,
     )

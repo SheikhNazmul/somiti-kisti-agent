@@ -1,3 +1,4 @@
+import enum
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -5,15 +6,26 @@ from decimal import Decimal
 from sqlalchemy import (
     CheckConstraint,
     Date,
+    Enum,
     ForeignKey,
     Integer,
     Numeric,
+    String,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimeStampMixin
+
+
+class PaymentMethod(str, enum.Enum):
+    """How a payment was received: cash in hand, or a manual
+    mobile-banking transfer (bKash / Nagad) with its transaction id."""
+
+    cash = "cash"
+    bkash = "bkash"
+    nagad = "nagad"
 
 
 class Installment(Base, TimeStampMixin):
@@ -43,4 +55,18 @@ class Installment(Base, TimeStampMixin):
     paid_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     collected_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    # The most recent payment's method; for bKash/Nagad the transaction
+    # id (and the sender's number when given) are kept with it.
+    payment_method: Mapped[PaymentMethod] = mapped_column(
+        Enum(PaymentMethod, name="payment_method", native_enum=False, length=10),
+        nullable=False,
+        default=PaymentMethod.cash,
+        server_default=PaymentMethod.cash.value,
+    )
+    transaction_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    sender_number: Mapped[str | None] = mapped_column(
+        String(20), nullable=True
     )
