@@ -1,11 +1,40 @@
 import enum
 import uuid
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Integer, String
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+)
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimeStampMixin
+
+# The areas a manager or collector works in. A manager may cover at
+# most 5 areas and a collector at most 2 (the caps are enforced in the
+# users service); admins need no area. users.area_id stays as the
+# primary (first) area for the places that show a single area.
+user_areas = Table(
+    "user_areas",
+    Base.metadata,
+    Column(
+        "user_id",
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "area_id",
+        Integer,
+        ForeignKey("areas.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
 
 
 class UserRole(str, enum.Enum):
@@ -34,6 +63,14 @@ class User(Base, TimeStampMixin):
     area_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("areas.id"), nullable=True
     )
+    areas: Mapped[list["Area"]] = relationship(  # noqa: F821
+        "Area", secondary=user_areas, lazy="selectin"
+    )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
+
+    @property
+    def area_ids(self) -> list[int]:
+        """All assigned area ids (area_id alone is only the primary)."""
+        return [area.id for area in self.areas]

@@ -26,6 +26,68 @@ from app.modules.users.schemas import (
 
 INVALID_CREDENTIALS_MESSAGE = "Invalid email or password"
 
+# How many areas one account may cover: a manager at most 5, a
+# collector at most 2. Admins work everywhere and get no areas.
+MAX_AREAS_BY_ROLE = {UserRole.manager: 5, UserRole.collector: 2}
+
+
+def _requested_area_ids(data: UserCreate | UserUpdate) -> list[int]:
+    """The areas a create/update asks for, de-duplicated, in order.
+
+    area_ids is the list form; a lone area_id still counts as a
+    one-area list so older clients keep working.
+    """
+    ids = list(data.area_ids or [])
+    if not ids and data.area_id is not None:
+        ids = [data.area_id]
+    unique: list[int] = []
+    for area_id in ids:
+        if area_id not in unique:
+            unique.append(area_id)
+    return unique
+
+
+async def _validate_area_ids(
+    session: AsyncSession,
+    role: UserRole,
+    area_ids: list[int],
+    *,
+    active: bool,
+    exclude_id: uuid.UUID | None = None,
+) -> list[Area]:
+    """Check an area assignment and return the Area rows for it.
+
+    Admins get no areas. Managers and collectors need at least one
+    area and may not pass their role's cap; every area must exist,
+    and an active manager must be the only active manager of each
+    of his areas.
+    """
+    if role == UserRole.admin:
+        return []
+    if not area_ids:
+        raise ConflictError(
+            "An area is required for manager and collector accounts"
+        )
+    cap = MAX_AREAS_BY_ROLE[role]
+    if len(area_ids) > cap:
+        raise ConflictError(
+            f"A {role.value} can have at most {cap} areas"
+        )
+    areas: list[Area] = []
+    for area_id in area_ids:
+        area = await session.get(Area, area_id)
+        if area is None:
+            raise NotFoundError("Area not found")
+        areas.append(area)
+    if role == UserRole.manager and active:
+        for area_id in area_ids:
+            current = await repositories.get_active_manager_for_area(
+                session, area_id, exclude_id=exclude_id
+            )
+            if current is not None:
+                raise ConflictError("This area already has a manager")
+    return areas
+
 
 def _is_owner(user: User) -> bool:
     """The owner is the signed-in user whose email matches OWNER_EMAIL."""
@@ -62,19 +124,10 @@ async def create_user_with_role(
 ) -> User:
     if data.role == UserRole.admin and not _is_owner(actor):
         raise ForbiddenError("Only the owner can create admin accounts")
-    if data.role in (UserRole.manager, UserRole.collector):
-        if data.area_id is None:
-            raise ConflictError(
-                "An area is required for manager and collector accounts"
-            )
-        if await session.get(Area, data.area_id) is None:
-            raise NotFoundError("Area not found")
-        if data.role == UserRole.manager:
-            current = await repositories.get_active_manager_for_area(
-                session, data.area_id
-            )
-            if current is not None:
-                raise ConflictError("This area already has a manager")
+    area_ids = _requested_area_ids(data)
+    areas = await _validate_area_ids(
+        session, data.role, area_ids, active=True
+    )
     email = str(data.email).lower()
     existing = await repositories.get_user_by_email(session, email)
     if existing is not None:
@@ -84,9 +137,10 @@ async def create_user_with_role(
         password_hash=hash_password(data.password),
         full_name=data.full_name,
         role=data.role,
-        area_id=data.area_id if data.role != UserRole.admin else None,
+        area_id=area_ids[0] if areas else None,
         created_by=actor.id,
     )
+    user.areas = areas
     return await repositories.create_user(session, user)
 
 async def list_users(session: AsyncSession, actor: User) -> list[User]:
@@ -119,7 +173,12 @@ async def update_user(
         raise ForbiddenError("Only the owner can create admin accounts")
     new_role = data.role if data.role is not None else user.role
     new_active = data.is_active if data.is_active is not None else user.is_active
-    new_area = data.area_id if data.area_id is not None else user.area_id
+    if data.area_ids is not None or data.area_id is not None:
+        new_area_ids = _requested_area_ids(data)
+    else:
+        new_area_ids = user.area_ids or (
+            [user.area_id] if user.area_id is not None else []
+        )
     if user.id == actor.id and new_active is False:
         raise ConflictError("You cannot deactivate your own account")
     loses_admin = user.role == UserRole.admin and (
@@ -131,22 +190,19 @@ async def update_user(
         )
         if others == 0:
             raise ConflictError("At least one active admin is required")
-    if new_role in (UserRole.manager, UserRole.collector) and new_area is None:
-        raise ConflictError(
-            "An area is required for manager and collector accounts"
-        )
-    if new_role == UserRole.manager and new_active:
-        current = await repositories.get_active_manager_for_area(
-            session, new_area, exclude_id=user.id
-        )
-        if current is not None:
-            raise ConflictError("This area already has a manager")
+    areas = await _validate_area_ids(
+        session,
+        new_role,
+        new_area_ids,
+        active=new_active,
+        exclude_id=user.id,
+    )
     if data.full_name is not None:
         user.full_name = data.full_name
     user.role = new_role
     user.is_active = new_active
-    if data.area_id is not None:
-        user.area_id = data.area_id
+    user.area_id = new_area_ids[0] if areas else None
+    user.areas = areas
     return await repositories.update_user(session, user)
 
 async def reset_password(

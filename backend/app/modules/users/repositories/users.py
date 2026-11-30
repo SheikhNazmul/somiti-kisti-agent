@@ -4,6 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.users.models import User, UserRole
+from app.modules.users.models.users import user_areas
 
 
 async def get_user_by_email(
@@ -68,10 +69,14 @@ async def get_active_manager_for_area(
     area_id: int,
     exclude_id: uuid.UUID | None = None,
 ) -> User | None:
-    statement = select(User).where(
-        User.role == UserRole.manager,
-        User.area_id == area_id,
-        User.is_active.is_(True),
+    statement = (
+        select(User)
+        .join(user_areas, user_areas.c.user_id == User.id)
+        .where(
+            User.role == UserRole.manager,
+            user_areas.c.area_id == area_id,
+            User.is_active.is_(True),
+        )
     )
     if exclude_id is not None:
         statement = statement.where(User.id != exclude_id)

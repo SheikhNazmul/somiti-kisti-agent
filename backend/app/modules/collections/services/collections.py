@@ -20,6 +20,14 @@ async def _area_names(session: AsyncSession) -> dict[int, str]:
     return {area.id: area.name for area in areas}
 
 
+def _user_area_ids(user: User) -> list[int]:
+    """All areas a user covers (falling back to the primary column)."""
+    ids = [area.id for area in user.areas]
+    if not ids and user.area_id is not None:
+        ids = [user.area_id]
+    return ids
+
+
 async def my_summary(session: AsyncSession, user: User) -> dict:
     today = today_dhaka()
     monday, sunday = _week_bounds(today)
@@ -33,9 +41,9 @@ async def my_summary(session: AsyncSession, user: User) -> dict:
         session, user.id
     )
     due = Decimal("0")
-    if user.area_id is not None:
-        due = await repositories.due_in_area_between(
-            session, user.area_id, monday, sunday
+    for area_id in _user_area_ids(user):
+        due += await repositories.due_in_area_between(
+            session, area_id, monday, sunday
         )
     return {
         "today": today,
@@ -54,8 +62,9 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
     monday, sunday = _week_bounds(today)
     names = await _area_names(session)
     if actor.role == UserRole.manager:
+        actor_area_ids = _user_area_ids(actor)
         collectors = await repositories.list_active_collectors(
-            session, area_id=actor.area_id
+            session, area_ids=actor_area_ids or None
         )
         # Manager-level totals are admin-only information: a manager
         # never receives other managers' figures, not even their own
@@ -66,6 +75,7 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
         managers = await repositories.list_active_managers(session)
     collector_rows = []
     for collector in collectors:
+        collector_area_ids = _user_area_ids(collector)
         collector_rows.append(
             {
                 "user_id": collector.id,
@@ -73,6 +83,9 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
                 "email": collector.email,
                 "area_id": collector.area_id,
                 "area_name": names.get(collector.area_id),
+                "area_names": [
+                    names[a] for a in collector_area_ids if a in names
+                ],
                 "collected_today": (
                     await repositories.collected_by_user_between(
                         session, collector.id, today, today
@@ -95,15 +108,16 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
         today_total = Decimal("0")
         week_total = Decimal("0")
         all_total = Decimal("0")
-        if manager.area_id is not None:
-            today_total = await repositories.collected_in_area_between(
-                session, manager.area_id, today, today
+        manager_area_ids = _user_area_ids(manager)
+        for area_id in manager_area_ids:
+            today_total += await repositories.collected_in_area_between(
+                session, area_id, today, today
             )
-            week_total = await repositories.collected_in_area_between(
-                session, manager.area_id, monday, sunday
+            week_total += await repositories.collected_in_area_between(
+                session, area_id, monday, sunday
             )
-            all_total = await repositories.collected_in_area_total(
-                session, manager.area_id
+            all_total += await repositories.collected_in_area_total(
+                session, area_id
             )
         manager_rows.append(
             {
@@ -111,18 +125,24 @@ async def area_summary(session: AsyncSession, actor: User) -> dict:
                 "full_name": manager.full_name,
                 "area_id": manager.area_id,
                 "area_name": names.get(manager.area_id),
+                "area_names": [
+                    names[a] for a in manager_area_ids if a in names
+                ],
                 "collected_today": today_total,
                 "collected_this_week": week_total,
                 "collected_total": all_total,
             }
         )
-    if actor.role == UserRole.manager and actor.area_id is not None:
-        grand_today = await repositories.collected_in_area_between(
-            session, actor.area_id, today, today
-        )
-        grand_total = await repositories.collected_in_area_total(
-            session, actor.area_id
-        )
+    if actor.role == UserRole.manager and actor_area_ids:
+        grand_today = Decimal("0")
+        grand_total = Decimal("0")
+        for area_id in actor_area_ids:
+            grand_today += await repositories.collected_in_area_between(
+                session, area_id, today, today
+            )
+            grand_total += await repositories.collected_in_area_total(
+                session, area_id
+            )
     else:
         grand_today = await repositories.collected_all_between(
             session, today, today

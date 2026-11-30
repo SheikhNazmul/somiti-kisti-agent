@@ -10,6 +10,7 @@ from app.modules.installments.models import Installment
 from app.modules.loans.models import Loan
 from app.modules.members.models import Member
 from app.modules.users.models import User, UserRole
+from app.modules.users.models.users import user_areas
 
 
 async def collected_by_user_between(
@@ -54,8 +55,9 @@ async def collected_in_area_between(
     installments = await session.scalar(
         select(func.coalesce(func.sum(Installment.amount_paid), 0))
         .join(User, Installment.collected_by == User.id)
+        .join(user_areas, user_areas.c.user_id == User.id)
         .where(
-            User.area_id == area_id,
+            user_areas.c.area_id == area_id,
             Installment.paid_on >= start,
             Installment.paid_on <= end,
         )
@@ -63,8 +65,9 @@ async def collected_in_area_between(
     gata = await session.scalar(
         select(func.coalesce(func.sum(GataPayment.amount), 0))
         .join(User, GataPayment.collected_by == User.id)
+        .join(user_areas, user_areas.c.user_id == User.id)
         .where(
-            User.area_id == area_id,
+            user_areas.c.area_id == area_id,
             GataPayment.paid_on >= start,
             GataPayment.paid_on <= end,
         )
@@ -106,12 +109,14 @@ async def collected_in_area_total(
     installments = await session.scalar(
         select(func.coalesce(func.sum(Installment.amount_paid), 0))
         .join(User, Installment.collected_by == User.id)
-        .where(User.area_id == area_id)
+        .join(user_areas, user_areas.c.user_id == User.id)
+        .where(user_areas.c.area_id == area_id)
     )
     gata = await session.scalar(
         select(func.coalesce(func.sum(GataPayment.amount), 0))
         .join(User, GataPayment.collected_by == User.id)
-        .where(User.area_id == area_id)
+        .join(user_areas, user_areas.c.user_id == User.id)
+        .where(user_areas.c.area_id == area_id)
     )
     return Decimal(installments) + Decimal(gata)
 
@@ -138,15 +143,19 @@ async def due_in_area_between(
 
 
 async def list_active_collectors(
-    session: AsyncSession, area_id: int | None = None
+    session: AsyncSession, area_ids: list[int] | None = None
 ) -> list[User]:
     statement = (
         select(User)
         .where(User.role == UserRole.collector, User.is_active.is_(True))
         .order_by(User.full_name)
     )
-    if area_id is not None:
-        statement = statement.where(User.area_id == area_id)
+    if area_ids is not None:
+        statement = (
+            statement.join(user_areas, user_areas.c.user_id == User.id)
+            .where(user_areas.c.area_id.in_(area_ids))
+            .distinct()
+        )
     return list(await session.scalars(statement))
 
 

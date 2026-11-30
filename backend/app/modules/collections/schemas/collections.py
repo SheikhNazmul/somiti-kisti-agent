@@ -22,6 +22,7 @@ class CollectorCollectionsOut(BaseModel):
     email: str
     area_id: int | None
     area_name: str | None
+    area_names: list[str] = []
     collected_today: Decimal
     collected_this_week: Decimal
     collected_total: Decimal
@@ -32,6 +33,7 @@ class ManagerCollectionsOut(BaseModel):
     full_name: str
     area_id: int | None
     area_name: str | None
+    area_names: list[str] = []
     collected_today: Decimal
     collected_this_week: Decimal
     collected_total: Decimal
