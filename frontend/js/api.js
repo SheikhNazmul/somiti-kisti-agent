@@ -197,6 +197,12 @@ export const api = {
     area: () => request('/collections/area'),
   },
 
+  settings: {
+    // The somiti's loan rules; reading is open to staff, writing is admin-only.
+    get: () => request('/settings'),
+    update: (data) => request('/settings', { method: 'PUT', json: data }),
+  },
+
   gata: {
     list: (params) => request('/gata/groups', { params }),
     listAll: (params) => listAll('/gata/groups', params),

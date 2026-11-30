@@ -131,6 +131,7 @@ const P = {
   userPlus: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M19 8v6M16 11h6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  sliders: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/>',
 };
 export function icon(name, size = 20) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
@@ -163,6 +164,9 @@ const KNOWN = [
   [/email already registered/i, 'এই ইমেইল দিয়ে আগেই একটি account আছে।'],
   [/at least one active admin/i, 'কমপক্ষে একজন সক্রিয় অ্যাডমিন থাকতেই হবে।'],
   [/cannot deactivate your own/i, 'নিজের account নিজে নিষ্ক্রিয় করা যায় না।'],
+  [/service charge is higher than the maximum/i, 'সার্ভিস চার্জ settings-এর সর্বোচ্চ সীমার বেশি দেওয়া যাবে না।'],
+  [/number of installments is higher/i, 'কিস্তির সংখ্যা settings-এর সর্বোচ্চ মেয়াদের বেশি দেওয়া যাবে না।'],
+  [/default service charge cannot be higher/i, 'ডিফল্ট সার্ভিস চার্জ সর্বোচ্চ সীমার বেশি হতে পারবে না।'],
 ];
 
 export function errorText(err) {

@@ -11,6 +11,7 @@ import { renderLoans } from './views/loans.js';
 import { renderGata, renderGataDetail } from './views/gata.js';
 import { renderChat } from './views/chat.js';
 import { renderUsers } from './views/users.js';
+import { renderSettings } from './views/settings.js';
 
 const app = document.getElementById('app');
 
@@ -21,6 +22,7 @@ const NAV = [
   { hash: '#/gata', text: 'গাতা গ্রুপ', short: 'গাতা', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
   { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
+  { hash: '#/settings', text: 'নিয়ম সেটিংস', short: 'নিয়ম', ic: 'sliders', adminOnly: true },
 ];
 
 const ROUTES = [
@@ -32,6 +34,7 @@ const ROUTES = [
   { re: /^#\/gata\/(\d+)$/, view: renderGataDetail },
   { re: /^#\/chat$/, view: renderChat },
   { re: /^#\/users$/, view: renderUsers },
+  { re: /^#\/settings$/, view: renderSettings },
 ];
 
 let renderSeq = 0;

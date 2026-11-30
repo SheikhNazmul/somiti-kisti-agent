@@ -43,5 +43,6 @@ export const can = {
   chat: is('admin', 'manager', 'collector'),
   ingest: is('admin'),                     // POST /knowledge/ingest
   manageUsers: is('admin'),                // /users: create accounts, roles, password resets
+  manageSettings: is('admin'),             // PUT /settings: the somiti's loan rules
   viewCollectionArea: is('admin', 'manager'), // GET /collections/area (per-collector totals)
 };
