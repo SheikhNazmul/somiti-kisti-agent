@@ -201,6 +201,11 @@ export const api = {
     // The somiti's loan rules; reading is open to staff, writing is admin-only.
     get: () => request('/settings'),
     update: (data) => request('/settings', { method: 'PUT', json: data }),
+    // The admin's own rules/info; active notes feed the AI assistant.
+    notes: () => request('/settings/notes'),
+    createNote: (data) => request('/settings/notes', { method: 'POST', json: data }),
+    updateNote: (id, data) => request(`/settings/notes/${id}`, { method: 'PATCH', json: data }),
+    deleteNote: (id) => request(`/settings/notes/${id}`, { method: 'DELETE' }),
   },
 
   gata: {
