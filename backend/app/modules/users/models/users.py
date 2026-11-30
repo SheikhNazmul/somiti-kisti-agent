@@ -69,6 +69,12 @@ class User(Base, TimeStampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
+    # A collector's supervisor: the manager he works under. Only
+    # collectors have one; the users service checks that the named
+    # supervisor is an active manager covering one of his areas.
+    manager_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
 
     @property
     def area_ids(self) -> list[int]:

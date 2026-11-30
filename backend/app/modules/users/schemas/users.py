@@ -22,6 +22,7 @@ class UserOut(BaseModel):
     area_id: int | None
     area_ids: list[int] = []
     created_by: uuid.UUID | None
+    manager_id: uuid.UUID | None = None
 
 
 class TokenOut(BaseModel):
@@ -38,6 +39,8 @@ class UserCreate(BaseModel):
     # at most 2). area_id alone is still accepted as a one-area list.
     area_ids: list[int] = Field(default_factory=list)
     area_id: int | None = None
+    # For a collector: the manager who supervises him.
+    manager_id: uuid.UUID | None = None
 
 
 class UserUpdate(BaseModel):
@@ -46,6 +49,9 @@ class UserUpdate(BaseModel):
     is_active: bool | None = None
     area_ids: list[int] | None = None
     area_id: int | None = None
+    # Applied only when the field is sent at all: sending null clears
+    # a collector's supervisor, leaving it out keeps the current one.
+    manager_id: uuid.UUID | None = None
 
 
 class PasswordReset(BaseModel):

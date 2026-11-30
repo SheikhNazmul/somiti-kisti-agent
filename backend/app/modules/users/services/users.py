@@ -89,6 +89,36 @@ async def _validate_area_ids(
     return areas
 
 
+async def _validate_supervisor(
+    session: AsyncSession,
+    manager_id: uuid.UUID | None,
+    area_ids: list[int],
+) -> uuid.UUID | None:
+    """Check a collector's chosen supervisor and return it unchanged.
+
+    The supervisor must be an active manager, and he must cover at
+    least one of the collector's areas — a supervisor from another
+    area could never oversee this collector's work.
+    """
+    if manager_id is None:
+        return None
+    supervisor = await repositories.get_user_by_id(session, manager_id)
+    if supervisor is None:
+        raise NotFoundError("Supervisor not found")
+    if supervisor.role != UserRole.manager:
+        raise ConflictError("The supervisor must be a manager")
+    if not supervisor.is_active:
+        raise ConflictError("The supervisor account is not active")
+    supervisor_areas = supervisor.area_ids or (
+        [supervisor.area_id] if supervisor.area_id is not None else []
+    )
+    if not set(supervisor_areas) & set(area_ids):
+        raise ConflictError(
+            "The supervisor does not cover any of these areas"
+        )
+    return manager_id
+
+
 def _is_owner(user: User) -> bool:
     """The owner is the signed-in user whose email matches OWNER_EMAIL."""
     return user.email.lower() == get_settings().OWNER_EMAIL.lower()
@@ -128,6 +158,11 @@ async def create_user_with_role(
     areas = await _validate_area_ids(
         session, data.role, area_ids, active=True
     )
+    manager_id = None
+    if data.role == UserRole.collector:
+        manager_id = await _validate_supervisor(
+            session, data.manager_id, area_ids
+        )
     email = str(data.email).lower()
     existing = await repositories.get_user_by_email(session, email)
     if existing is not None:
@@ -139,6 +174,7 @@ async def create_user_with_role(
         role=data.role,
         area_id=area_ids[0] if areas else None,
         created_by=actor.id,
+        manager_id=manager_id,
     )
     user.areas = areas
     return await repositories.create_user(session, user)
@@ -197,12 +233,23 @@ async def update_user(
         active=new_active,
         exclude_id=user.id,
     )
+    if "manager_id" in data.model_fields_set:
+        new_manager_id = data.manager_id
+    else:
+        new_manager_id = user.manager_id
+    if new_role != UserRole.collector:
+        new_manager_id = None
+    else:
+        new_manager_id = await _validate_supervisor(
+            session, new_manager_id, new_area_ids
+        )
     if data.full_name is not None:
         user.full_name = data.full_name
     user.role = new_role
     user.is_active = new_active
     user.area_id = new_area_ids[0] if areas else None
     user.areas = areas
+    user.manager_id = new_manager_id
     return await repositories.update_user(session, user)
 
 async def reset_password(
