@@ -48,7 +48,7 @@ services:
   # dimensions, the same size as the Gemini embeddings, so the database
   # schema does not change.
   embeddings:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.5
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8
     container_name: somiti-embeddings
     command: --model-id intfloat/multilingual-e5-base
     ports:
