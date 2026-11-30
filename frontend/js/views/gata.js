@@ -164,7 +164,7 @@ export async function renderGataDetail(view, params, isCurrent) {
         ${can.manageGata() && isForming ? `<button class="btn btn-ghost" id="join">${icon('userPlus', 18)} সদস্য যোগ</button>
           <button class="btn btn-black" id="start">${icon('play', 18)} গ্রুপ চালু করুন</button>` : ''}
         ${can.collect() && isRunning ? `<button class="btn btn-green" id="pay">${icon('cash', 18)} জমা নিন</button>` : ''}
-        ${can.manageGata() && isRunning ? `<button class="btn btn-orange" id="payout">${icon('trophy', 18)} পে-আউট (লটারি)</button>` : ''}
+        ${can.payoutGata() && isRunning ? `<button class="btn btn-orange" id="payout">${icon('trophy', 18)} পে-আউট (লটারি)</button>` : ''}
       </div>
     </div>
 
@@ -201,13 +201,38 @@ export async function renderGataDetail(view, params, isCurrent) {
         ${unpaid.length ? `<div class="pill-list">${unpaid.map((mid) => `<span class="pay-pair">${pill(mid, 'unpaid')}${can.collect() && isRunning ? `<button class="btn btn-sm btn-soft" data-pay="${mid}">জমা</button>` : ''}</span>`).join('')}</div>` : emptyState(joined ? 'সবাই দিয়েছেন। ✅' : 'এখনও কোনো সদস্য নেই।', 'check')}
       </section>
       <section class="card">
-        <div class="card-head"><div><h3>বিজয়ী</h3><p>এখন পর্যন্ত যাঁরা পেয়েছেন</p></div><span class="badge b-black plain">${num(winners.length)}</span></div>
-        ${winners.length ? `<div class="pill-list">${winners.map((mid) => pill(mid, 'winner')).join('')}</div>` : emptyState('এখনও কেউ পাননি।', 'trophy')}
+        <div class="card-head"><div><h3>বিজয়ী</h3><p>কে, কবে, কীভাবে পেলেন — সবাই দেখতে পাবেন</p></div><span class="badge b-black plain">${num(winners.length)}</span></div>
+        <div id="winner-history">${skeletonRows(2)}</div>
       </section>
     </div>`;
 
   const reload = () => { if (isCurrent()) renderGataDetail(view, params, isCurrent); };
   const $ = (s) => view.querySelector(`#${s}`);
+
+  // Winner history: who won each round, how the money was handed over,
+  // and by whom. Every signed-in staff member can see it.
+  const histEl = view.querySelector('#winner-history');
+  if (histEl) {
+    const methodLabel = { cash: 'Cash (নগদ)', bkash: 'bKash (বিকাশ)', nagad: 'Nagad (নগদ)' };
+    const periodWord = group.frequency === 'monthly' ? 'Month' : 'Week';
+    api.gata.payouts(id).then((rows) => {
+      if (!isCurrent()) return;
+      histEl.innerHTML = rows.length ? `<div class="list">${rows.map((r) => `
+        <div class="row">
+          <div class="grow">
+            <div class="title">${periodWord} ${num(r.round_number)} — <a href="#/members/${r.winner_member_id}">${esc(r.winner_name || nameOf(r.winner_member_id))}</a></div>
+            <div class="meta">
+              <span>${money(r.amount)}</span>
+              ${r.payment_method ? `<span>${esc(methodLabel[r.payment_method] || r.payment_method)}</span>` : '<span>পদ্ধতি recorded নেই</span>'}
+              ${r.transaction_id ? `<span>TrxID: ${esc(r.transaction_id)}</span>` : ''}
+              ${r.receiver_number ? `<span>নম্বর: ${esc(r.receiver_number)}</span>` : ''}
+              ${r.paid_by_name ? `<span>দিয়েছেন: ${esc(r.paid_by_name)} (${esc(label('role', r.paid_by_role))})</span>` : '<span>কে দিয়েছেন recorded নেই</span>'}
+              ${r.paid_on ? `<span>${esc(fmtDate(r.paid_on))}</span>` : ''}
+            </div>
+          </div>
+        </div>`).join('')}</div>` : emptyState('এখনও কেউ পাননি।', 'trophy');
+    }).catch(() => { if (isCurrent()) histEl.innerHTML = emptyState('বিজয়ীদের ইতিহাস লোড হয়নি।', 'info'); });
+  }
 
   $('refresh').addEventListener('click', () => { invalidate('members'); reload(); });
 
@@ -284,31 +309,54 @@ export async function renderGataDetail(view, params, isCurrent) {
 
   const payoutBtn = $('payout');
   if (payoutBtn) payoutBtn.addEventListener('click', async () => {
-    const ok = await confirmDialog({
-      title: `রাউন্ড ${num(status.current_round)}-এর পে-আউট`,
-      message: unpaid.length
-        ? `এখনও ${num(unpaid.length)} জন দেননি। সবাই না দিলে সার্ভার পে-আউট করতে দেবে না।`
-        : 'যাঁরা এখনও পাননি তাঁদের মধ্য থেকে লটারিতে একজন বিজয়ী বাছাই হবে।',
-      confirmText: 'লটারি চালান',
-    });
-    if (!ok) return;
-    payoutBtn.disabled = true;
-    try {
-      const r = await api.gata.payout(id);
-      openModal({
-        title: 'পে-আউট সম্পন্ন',
-        body: `<div class="payout-result">
+    const mdl = openModal({
+      title: `রাউন্ড ${num(status.current_round)}-এর পে-আউট (লটারি)`,
+      sub: unpaid.length
+        ? `এখনও ${num(unpaid.length)} জন দেননি — সবাই না দিলে সার্ভার পে-আউট করতে দেবে না।`
+        : 'যাঁরা এখনও পাননি তাঁদের মধ্য থেকে লটারিতে একজন বিজয়ী বাছাই হবে। টাকা কীভাবে দিচ্ছেন তা record থাকবে — বিজয়ীদের ইতিহাসে সবাই দেখতে পাবেন।',
+      body: `
+        <label class="field">
+          <span>টাকা দেওয়ার মাধ্যম</span>
+          <select class="select" name="payment_method" id="pay-method">
+            <option value="cash">হাতে নগদ (Cash)</option>
+            <option value="bkash">বিকাশ (bKash)</option>
+            <option value="nagad">নগদ (Nagad)</option>
+          </select>
+        </label>
+        <div id="pay-mobile" style="display:none">
+          <label class="field">
+            <span>ট্রান্স্যাকশন আইডি (TrxID)</span>
+            <input class="input" name="transaction_id" placeholder="যেমন: 9HX7ABC123">
+          </label>
+          <label class="field">
+            <span>বিজয়ীর নম্বর</span>
+            <input class="input" name="receiver_number" inputmode="tel" placeholder="01XXXXXXXXX">
+          </label>
+        </div>`,
+      submitText: 'লটারি চালিয়ে টাকা দিন',
+      onSubmit: async (fd) => {
+        const method = String(fd.get('payment_method') || 'cash');
+        const payload = { payment_method: method };
+        if (method !== 'cash') {
+          payload.transaction_id = String(fd.get('transaction_id') || '').trim();
+          payload.receiver_number = String(fd.get('receiver_number') || '').trim() || null;
+        }
+        const r = await api.gata.payout(id, payload);
+        openModal({
+          title: 'পে-আউট সম্পন্ন',
+          body: `<div class="payout-result">
           <div class="trophy">${icon('trophy', 38)}</div>
           <p class="muted">রাউন্ড ${num(r.round_number)}-এর বিজয়ী</p>
           <div class="winner">${esc(r.winner_name || nameOf(r.winner_member_id))}</div>
           <div class="amt">${money(r.payout_amount)}</div>
+          <p class="small muted">দেওয়া হয়েছে: ${esc({ cash: 'Cash (নগদ)', bkash: 'bKash (বিকাশ)', nagad: 'Nagad (নগদ)' }[r.payment_method] || r.payment_method)} · দিয়েছেন: ${esc(r.paid_by_name)} (${esc(label('role', r.paid_by_role))})</p>
           <p class="small muted">গ্রুপের অবস্থা: ${esc(label('gataStatus', r.group_status))}</p>
         </div>`,
-      }).done.then(reload);
-    } catch (err) {
-      toast(errorTextSafe(err), 'err', 7000);
-      payoutBtn.disabled = false;
-    }
+        }).done.then(reload);
+        return true;
+      },
+    });
+    wirePaymentMethod(mdl.el);
   });
 }
 

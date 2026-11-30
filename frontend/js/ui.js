@@ -167,6 +167,7 @@ const KNOWN = [
   [/supervisor not found/i, 'সুপারভাইজার পাওয়া যায়নি।'],
   [/not approved yet/i, 'এই সদস্য এখনো অনুমোদিত হননি — আগে অ্যাডমিনের অনুমোদন লাগবে।'],
   [/only pdf/i, 'শুধু PDF ফাইলই যোগ করা যাবে।'],
+  [/transaction id is required/i, 'bKash/Nagad-এ টাকা দিলে বা নিলে TrxID দিতেই হবে।'],
   [/larger than 10 mb/i, 'PDF-টা 10 MB-এর চেয়ে বড়।'],
   [/no readable text/i, 'এই PDF থেকে কোনো লেখা পাওয়া যায়নি — স্ক্যান করা ছবির PDF পড়া যায় না।'],
   [/could not be read as a pdf/i, 'ফাইলটা PDF হিসেবে পড়া যায়নি।'],

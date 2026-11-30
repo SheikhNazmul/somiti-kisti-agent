@@ -226,7 +226,8 @@ export const api = {
       method: 'POST',
       json: { member_id: memberId, round_number: roundNumber, ...payment },
     }),
-    payout: (id) => request(`/gata/groups/${id}/payout`, { method: 'POST', timeout: 45000 }),
+    payout: (id, payment = {}) => request(`/gata/groups/${id}/payout`, { method: 'POST', json: payment, timeout: 45000 }),
+    payouts: (id) => request(`/gata/groups/${id}/payouts`),
     status: (id) => request(`/gata/groups/${id}/status`),
   },
 
