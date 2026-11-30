@@ -10,7 +10,7 @@ let historyOwner = null;
 const SUGGESTIONS = [
   'আজ কার কার কিস্তি বাকি?',
   'কারা কিস্তি খেলাপি?',
-  'সমিতি গ্রুপগুলোর বর্তমান অবস্থা কী?',
+  'Islamic ঘূর্ণায়মান সঞ্চয় গ্রুপগুলোর বর্তমান অবস্থা কী?',
   'একজন সদস্য কয়টা ঋণ নিতে পারে?',
 ];
 
@@ -28,7 +28,7 @@ export async function renderChat(view, _params, isCurrent) {
       <div>
         <div class="eyebrow">${icon('spark', 16)} বাংলায় প্রশ্ন করুন</div>
         <h1>AI সহকারী</h1>
-        <p class="sub">কিস্তি, বকেয়া, সমিতি আর সমিতির নিয়ম নিয়ে জিজ্ঞেস করুন। উত্তর আসে সরাসরি ডাটাবেস ও নিয়ম-বই থেকে।</p>
+        <p class="sub">কিস্তি, বকেয়া, Islamic ঘূর্ণায়মান সঞ্চয় আর সমিতির নিয়ম নিয়ে জিজ্ঞেস করুন। উত্তর আসে সরাসরি ডাটাবেস ও নিয়ম-বই থেকে।</p>
       </div>
     </div>
     <div class="chat-layout">
@@ -36,7 +36,7 @@ export async function renderChat(view, _params, isCurrent) {
         <div class="chat-top">
           <div class="bot">
             <div class="avatar green">${icon('chat', 18)}</div>
-            <div><b style="color:var(--ink)">সমিতি সহকারী</b><div class="tiny muted">AI · কয়েক সেকেন্ড লাগতে পারে</div></div>
+            <div><b style="color:var(--ink)">Kisti Apa</b><div class="tiny muted">AI · কয়েক সেকেন্ড লাগতে পারে</div></div>
           </div>
           <button class="btn btn-sm btn-ghost" id="new-chat">${icon('refresh', 16)} নতুন কথোপকথন</button>
         </div>

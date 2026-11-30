@@ -183,7 +183,7 @@ export async function renderMembers(view, _params, isCurrent) {
     listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async (e) => {
       e.stopPropagation();
       const m = map.get(Number(b.dataset.del));
-      const ok = await confirmDialog({ title: 'সদস্য মুছবেন?', message: `"${esc(m.full_name)}"-এর তথ্য মুছে যাবে। ঋণ বা সমিতি থাকলে সার্ভার মুছতে দেবে না।`, confirmText: 'মুছে ফেলুন', danger: true });
+      const ok = await confirmDialog({ title: 'সদস্য মুছবেন?', message: `"${esc(m.full_name)}"-এর তথ্য মুছে যাবে। ঋণ বা Islamic ঘূর্ণায়মান সঞ্চয় থাকলে সার্ভার মুছতে দেবে না।`, confirmText: 'মুছে ফেলুন', danger: true });
       if (!ok) return;
       try {
         await api.members.remove(m.id);
