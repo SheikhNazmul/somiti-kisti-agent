@@ -120,10 +120,12 @@ export async function memberFormDialog(member = null) {
       ${isEdit ? `<label class="check full"><input type="checkbox" name="is_active" ${member.is_active ? 'checked' : ''}> সদস্য সক্রিয় আছেন</label>` : ''}
     </div>`;
   const m = openModal({
-    title: isEdit ? 'সদস্যের তথ্য সম্পাদনা' : 'নতুন সদস্য',
-    body,
+    title: isEdit ? 'সদস্যের তথ্য সম্পাদনা' : (can.editMembers() ? 'নতুন সদস্য' : 'নতুন সদস্যের প্রস্তাব'),
+    body: !isEdit && !can.editMembers()
+      ? `${body}<p class="form-note" style="margin-top:12px">আপনি প্রস্তাব দিচ্ছেন — অ্যাডমিন অনুমোদন করলে সদস্য সক্রিয় হবেন। অনুমোদনের আগে তিনি ঋণ বা সার্কেলে যোগ দিতে পারবেন না।</p>`
+      : body,
     wide: true,
-    submitText: isEdit ? 'পরিবর্তন সংরক্ষণ' : 'সদস্য যোগ করুন',
+    submitText: isEdit ? 'পরিবর্তন সংরক্ষণ' : (can.editMembers() ? 'সদস্য যোগ করুন' : 'প্রস্তাব পাঠান'),
     onSubmit: async (fd, { setError }) => {
       const bnDigits = '০১২৩৪৫৬৭৮৯';
       const toLatin = (s) => String(s).replace(/[০-৯]/g, (d) => String(bnDigits.indexOf(d)));
@@ -138,7 +140,11 @@ export async function memberFormDialog(member = null) {
         let saved;
         if (!isEdit) {
           saved = await api.members.create({ ...data, account_type: String(fd.get('account_type')) });
-          toast(`নতুন সদস্য যোগ হয়েছে: ${saved.full_name}`);
+          if (saved.status === 'pending') {
+            toast(`প্রস্তাব পাঠানো হয়েছে: ${saved.full_name} — অ্যাডমিন অনুমোদন করলে সক্রিয় হবেন`);
+          } else {
+            toast(`নতুন সদস্য যোগ হয়েছে: ${saved.full_name}`);
+          }
         } else {
           saved = await api.members.update(member.id, { ...data, is_active: fd.get('is_active') === 'on' });
           const newType = fd.get('account_type');

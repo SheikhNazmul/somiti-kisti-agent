@@ -32,6 +32,7 @@ const is = (...roles) => () => Boolean(currentUser && roles.includes(currentUser
 /** UI permissions — they mirror the backend's checks so we only show buttons that will work. */
 export const can = {
   editMembers: is('admin'),                // POST/PATCH /members (domain writes are admin only)
+  proposeMembers: is('admin', 'manager'),  // POST /members — a manager's member waits for admin approval
   changeAccountType: is('admin'),          // PATCH /members/{id}/account-type
   deleteMembers: is('admin'),              // DELETE /members/{id}
   manageAreas: is('admin'),                // POST/PATCH /areas

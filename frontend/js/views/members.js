@@ -21,7 +21,7 @@ export async function renderMembers(view, _params, isCurrent) {
         <p class="sub">নাম বা ফোন নম্বর দিয়ে খুঁজুন, এলাকা ও হিসাবের ধরন দিয়ে ছাঁকুন।</p>
       </div>
       <div class="head-actions">
-        ${can.editMembers() ? `<button class="btn btn-green" id="add-member">${icon('plus', 18)} নতুন সদস্য</button>` : ''}
+        ${can.proposeMembers() ? `<button class="btn btn-green" id="add-member">${icon('plus', 18)} নতুন সদস্য</button>` : ''}
       </div>
     </div>
 
@@ -133,7 +133,7 @@ export async function renderMembers(view, _params, isCurrent) {
         return `<div class="row clickable" data-open="${m.id}">
           <div class="avatar ${m.is_active ? 'green' : ''}" style="${m.is_active ? '' : 'background:#C9C3BA'}">${esc(initials(m.full_name))}</div>
           <div class="grow">
-            <div class="title">${esc(m.full_name)} ${m.is_active ? '' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'}</div>
+            <div class="title">${esc(m.full_name)} ${m.is_active ? '' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'}${m.status === 'pending' ? '<span class="badge b-orange">অনুমোদনের অপেক্ষায়</span>' : ''}${m.status === 'rejected' ? '<span class="badge b-red">বাতিল</span>' : ''}</div>
             <div class="meta">
               <span>${icon('phone', 13)} ${esc(m.phone)}</span>
               <span>${esc(area ? area.name : `এলাকা #${m.area_id}`)}</span>
@@ -142,6 +142,7 @@ export async function renderMembers(view, _params, isCurrent) {
           </div>
           ${accountBadge(m.account_type)}
           <div class="actions">
+            ${can.editMembers() && m.status === 'pending' ? `<button class="btn btn-sm btn-green" data-approve="${m.id}">অনুমোদন</button><button class="btn btn-sm btn-ghost" data-reject="${m.id}">বাতিল</button>` : ''}
             ${can.editMembers() ? `<button class="icon-btn" data-edit="${m.id}" aria-label="সম্পাদনা">${icon('edit', 16)}</button>` : ''}
             ${can.deleteMembers() ? `<button class="icon-btn" data-del="${m.id}" aria-label="মুছুন" style="color:var(--red)">${icon('trash', 16)}</button>` : ''}
           </div>
@@ -156,6 +157,28 @@ export async function renderMembers(view, _params, isCurrent) {
       e.stopPropagation();
       const res = await memberFormDialog(map.get(Number(b.dataset.edit)));
       if (res && isCurrent()) reload();
+    }));
+    listEl.querySelectorAll('[data-approve]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const m = map.get(Number(b.dataset.approve));
+      try {
+        await api.members.approve(m.id);
+        invalidate('members');
+        toast(`${m.full_name} এখন সক্রিয় সদস্য`);
+        reload();
+      } catch (err) { toast(errorText(err), 'err', 5000); }
+    }));
+    listEl.querySelectorAll('[data-reject]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const m = map.get(Number(b.dataset.reject));
+      const ok = await confirmDialog({ title: 'প্রস্তাব বাতিল করবেন?', message: `"${esc(m.full_name)}"-এর সদস্য প্রস্তাব বাতিল হয়ে যাবে।`, confirmText: 'বাতিল করুন', danger: true });
+      if (!ok) return;
+      try {
+        await api.members.reject(m.id);
+        invalidate('members');
+        toast('প্রস্তাব বাতিল করা হয়েছে');
+        reload();
+      } catch (err) { toast(errorText(err), 'err', 5000); }
     }));
     listEl.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async (e) => {
       e.stopPropagation();

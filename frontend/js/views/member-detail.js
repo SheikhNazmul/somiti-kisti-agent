@@ -35,7 +35,11 @@ export async function renderMemberDetail(view, params, isCurrent) {
             <div class="meta" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
               ${accountBadge(member.account_type)}
               ${member.is_active ? '<span class="badge b-green">সক্রিয়</span>' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'}
+              ${member.status === 'pending' ? '<span class="badge b-orange">অনুমোদনের অপেক্ষায়</span>' : ''}
+              ${member.status === 'rejected' ? '<span class="badge b-red">প্রস্তাব বাতিল</span>' : ''}
             </div>
+            ${member.status === 'pending' ? '<p class="form-note" style="margin-top:10px">এই সদস্য ম্যানেজারের প্রস্তাবে যোগ হয়েছেন — অ্যাডমিন অনুমোদন না দিলে তিনি ঋণ নিতে বা Islamic Saving Circle-এ যোগ দিতে পারবেন না। অনুমোদন সদস্য তালিকা থেকে দেওয়া যাবে।</p>' : ''}
+            ${member.status === 'rejected' ? '<p class="form-note" style="margin-top:10px">এই সদস্যের প্রস্তাব বাতিল করা হয়েছে।</p>' : ''}
           </div>
           <div class="head-actions">
             ${can.editMembers() ? `<button class="btn btn-ghost btn-sm" id="edit-member">${icon('edit', 16)} সম্পাদনা</button>` : ''}

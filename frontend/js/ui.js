@@ -165,6 +165,8 @@ const KNOWN = [
   [/supervisor account is not active/i, 'ওই সুপারভাইজারের account সক্রিয় নয়।'],
   [/does not cover/i, 'ওই সুপারভাইজার এই এলাকাগুলোর কোনোটিতেই নেই।'],
   [/supervisor not found/i, 'সুপারভাইজার পাওয়া যায়নি।'],
+  [/not approved yet/i, 'এই সদস্য এখনো অনুমোদিত হননি — আগে অ্যাডমিনের অনুমোদন লাগবে।'],
+  [/not waiting for approval/i, 'এই সদস্য অনুমোদনের অপেক্ষায় নেই।'],
   [/not found/i, 'তথ্য খুঁজে পাওয়া যায়নি।'],
   [/email already registered/i, 'এই ইমেইল দিয়ে আগেই একটি account আছে।'],
   [/at least one active admin/i, 'কমপক্ষে একজন সক্রিয় অ্যাডমিন থাকতেই হবে।'],
