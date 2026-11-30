@@ -1,5 +1,6 @@
-// Users: admin-only account management — create accounts with a role,
-// change roles, reset passwords, activate / deactivate accounts.
+// Users: account management with the owner + area hierarchy — the owner
+// (Sheikh's own account) alone creates or changes admin accounts; admins
+// create managers (one per area) and collectors for an area.
 import { api } from '../api.js';
 import { session, can } from '../session.js';
 import {
@@ -10,6 +11,9 @@ import {
 const ROLE_VALUES = ['admin', 'manager', 'collector'];
 const roleOpts = (selected) =>
   options(ROLE_VALUES.map((r) => ({ value: r, text: label('role', r) })), selected);
+const areaOpts = (areas, selected) =>
+  options([{ value: '', text: '— এলাকা বাছুন —' },
+    ...areas.map((a) => ({ value: String(a.id), text: a.name }))], selected == null ? '' : String(selected));
 
 function roleBadge(role) {
   const cls = role === 'admin' ? 'b-green' : role === 'manager' ? 'b-blue' : 'b-grey';
@@ -28,7 +32,7 @@ export async function renderUsers(view, _params, isCurrent) {
     <div class="page-head">
       <div>
         <h1>ব্যবহারকারী</h1>
-        <p class="sub">কারা কোন role-এ সিস্টেমে ঢুকতে পারবে — নতুন account তৈরি, role বদল, password reset আর সক্রিয়/নিষ্ক্রিয় করা।</p>
+        <p class="sub">কারা কোন role-এ সিস্টেমে ঢুকতে পারবে — নতুন account তৈরি, role বদল, password reset আর সক্রিয়/নিষ্ক্রিয় করা। ম্যানেজার ও কালেক্টর একটি এলাকার জন্য তৈরি হয়; admin account শুধু owner-ই বানাতে ও বদলাতে পারেন।</p>
       </div>
       <div class="head-actions">
         <button class="btn btn-black" id="u-add">${icon('userPlus', 18)} নতুন ব্যবহারকারী</button>
@@ -38,6 +42,12 @@ export async function renderUsers(view, _params, isCurrent) {
 
   const listEl = view.querySelector('#u-list');
   const meId = session.user ? session.user.id : null;
+  let areas = [];
+  try { areas = await api.areas.list(); } catch { areas = []; }
+  const areaName = (id) => {
+    const a = areas.find((x) => x.id === id);
+    return a ? a.name : '';
+  };
 
   async function reload() {
     try {
@@ -52,7 +62,7 @@ export async function renderUsers(view, _params, isCurrent) {
           <div class="avatar ${u.is_active ? 'green' : ''}" style="${u.is_active ? '' : 'background:#C9C3BA'}">${esc(initials(u.full_name))}</div>
           <div class="grow">
             <div class="title">${esc(u.full_name)} ${u.is_active ? '' : '<span class="badge b-grey">নিষ্ক্রিয়</span>'} ${u.id === meId ? '<span class="badge b-green">আপনি</span>' : ''}</div>
-            <div class="meta"><span>${esc(u.email)}</span></div>
+            <div class="meta"><span>${esc(u.email)}</span>${u.area_id ? `<span>এলাকা: ${esc(areaName(u.area_id))}</span>` : ''}</div>
           </div>
           ${roleBadge(u.role)}
           <div class="actions">
@@ -83,10 +93,21 @@ export async function renderUsers(view, _params, isCurrent) {
         body: `<div class="form-grid">
           <label class="field full"><span>নতুন role</span>
             <select class="select" name="role" required>${roleOpts(u.role)}</select></label>
+          <label class="field full"><span>এলাকা (ম্যানেজার/কালেক্টরের জন্য)</span>
+            <select class="select" name="area_id">${areaOpts(areas, u.area_id)}</select></label>
         </div>`,
         submitText: 'সংরক্ষণ করুন',
         onSubmit: async (fd) => {
-          const res = await api.users.update(u.id, { role: String(fd.get('role')) });
+          const role = String(fd.get('role'));
+          const areaRaw = String(fd.get('area_id') || '');
+          const payload = { role };
+          if (role !== 'admin') {
+            if (!areaRaw) throw new Error('ম্যানেজার/কালেক্টরের জন্য এলাকা বাছতে হবে');
+            payload.area_id = Number(areaRaw);
+          } else {
+            payload.area_id = null;
+          }
+          const res = await api.users.update(u.id, payload);
           toast(`${u.full_name}-এর role এখন ${label('role', res.role)}`);
           return res;
         },
@@ -144,17 +165,24 @@ export async function renderUsers(view, _params, isCurrent) {
           <input class="input" type="email" name="email" required placeholder="name@example.com"></label>
         <label class="field"><span>Password</span>
           <input class="input" type="text" name="password" required minlength="8" autocomplete="off" placeholder="কমপক্ষে ৮ অক্ষর"></label>
-        <label class="field full"><span>Role</span>
+        <label class="field"><span>Role</span>
           <select class="select" name="role" required>${roleOpts('collector')}</select>
-          <small>অ্যাডমিন সব পারেন, ম্যানেজার দেখা + আদায়, কালেক্টর শুধু আদায়।</small></label>
+          <small>অ্যাডমিন সব পারেন (শুধু owner বানাতে পারেন), ম্যানেজার নিজ এলাকার দেখা + আদায়, কালেক্টর শুধু আদায়।</small></label>
+        <label class="field"><span>এলাকা</span>
+          <select class="select" name="area_id">${areaOpts(areas, null)}</select>
+          <small>ম্যানেজার/কালেক্টরের জন্য এলাকা বাধ্যতামূলক — প্রতি এলাকায় ম্যানেজার একজনই।</small></label>
       </div>`,
       submitText: 'Account তৈরি করুন',
       onSubmit: async (fd) => {
+        const role = String(fd.get('role'));
+        const areaRaw = String(fd.get('area_id') || '');
+        if (role !== 'admin' && !areaRaw) throw new Error('ম্যানেজার/কালেক্টরের জন্য এলাকা বাছতে হবে');
         const res = await api.users.create({
           full_name: String(fd.get('full_name')).trim(),
           email: String(fd.get('email')).trim(),
           password: String(fd.get('password')),
-          role: String(fd.get('role')),
+          role,
+          area_id: role === 'admin' ? null : Number(areaRaw),
         });
         toast(`${res.full_name}-এর account তৈরি হয়েছে (${label('role', res.role)})`);
         return res;
