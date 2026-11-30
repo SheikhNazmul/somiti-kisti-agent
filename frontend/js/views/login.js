@@ -14,15 +14,15 @@ export function renderLogin(root, { onLoggedIn }) {
         <section class="login-art">
           <div class="brand">
             <div class="brand-mark" style="background:#fff"><span style="border-color:#12B76A"></span></div>
-            <div><div class="brand-name">Islamic Saving Circle</div><div class="brand-sub">Somiti Kisti Agent</div></div>
+            <div><div class="brand-name">সমিতি</div><div class="brand-sub">Somiti Kisti Agent</div></div>
           </div>
           <div>
             <h1>সমিতির হিসাব,<br>এক জায়গায় সহজে।</h1>
-            <p class="lead">সাপ্তাহিক কিস্তি আদায়, গাতা গ্রুপের রাউন্ড আর সদস্যদের হিসাব — সাথে বাংলায় কথা বলা AI সহকারী।</p>
+            <p class="lead">সাপ্তাহিক কিস্তি আদায়, সমিতি গ্রুপের রাউন্ড আর সদস্যদের হিসাব — সাথে বাংলায় কথা বলা AI সহকারী।</p>
           </div>
           <div class="art-cards" aria-hidden="true">
             <div class="art-card c1"><div class="stat-ico ico-green">${icon('wallet')}</div><div><b>কিস্তি আদায়</b><span>এলাকা ধরে ভিজিট তালিকা</span></div></div>
-            <div class="art-card c2"><div class="stat-ico ico-orange">${icon('circle')}</div><div><b>গাতা রাউন্ড</b><span>কে দিয়েছে, কে বাকি</span></div></div>
+            <div class="art-card c2"><div class="stat-ico ico-orange">${icon('circle')}</div><div><b>সমিতি রাউন্ড</b><span>কে দিয়েছে, কে বাকি</span></div></div>
             <div class="art-card c3"><div class="stat-ico ico-black">${icon('chat')}</div><div><b>AI সহকারী</b><span>বাংলায় প্রশ্ন করুন</span></div></div>
           </div>
         </section>

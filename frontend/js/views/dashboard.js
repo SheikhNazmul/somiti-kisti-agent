@@ -19,7 +19,7 @@ export async function renderDashboard(view, _params, isCurrent) {
       <div>
         <div class="eyebrow">${icon('calendar', 16)} ${esc(fmtDateLong(today))}</div>
         <h1>${greet}, ${esc(user.full_name)}</h1>
-        <p class="sub">আজকের আদায়, সদস্য আর গাতা গ্রুপের সারসংক্ষেপ।</p>
+        <p class="sub">আজকের আদায়, সদস্য আর সমিতি গ্রুপের সারসংক্ষেপ।</p>
       </div>
       <div class="head-actions">
         <a class="btn btn-ghost" href="#/chat">${icon('chat', 18)} AI-কে জিজ্ঞেস করুন</a>
@@ -49,7 +49,7 @@ export async function renderDashboard(view, _params, isCurrent) {
         </div>
         <div class="stat">
           <div class="stat-ico ico-black">${icon('circle')}</div>
-          <div class="stat-label">গাতা গ্রুপ</div>
+          <div class="stat-label">সমিতি গ্রুপ</div>
           <div class="stat-value" id="st-gata"><div class="skel skel-val"></div></div>
           <div class="stat-foot" id="st-gata-foot">&nbsp;</div>
         </div>
@@ -72,7 +72,7 @@ export async function renderDashboard(view, _params, isCurrent) {
       </section>
       <section class="card">
         <div class="card-head">
-          <div><h3>গাতা রাউন্ড</h3><p>চলমান গ্রুপের বর্তমান অবস্থা</p></div>
+          <div><h3>সমিতি রাউন্ড</h3><p>চলমান গ্রুপের বর্তমান অবস্থা</p></div>
           <a class="btn btn-sm btn-soft" href="#/gata">গ্রুপ ${icon('arrow', 16)}</a>
         </div>
         <div id="gata-list">${skeletonRows(3)}</div>
@@ -175,7 +175,7 @@ export async function renderDashboard(view, _params, isCurrent) {
       $('st-gata-foot').textContent = `চলমান ${num(running.length)} · গঠন চলছে ${num(forming)}`;
       const list = $('gata-list');
       const show = (running.length ? running : groups).slice(0, 5);
-      if (!show.length) { list.innerHTML = emptyState('এখনও কোনো গাতা গ্রুপ নেই।', 'circle'); return; }
+      if (!show.length) { list.innerHTML = emptyState('এখনও কোনো সমিতি গ্রুপ নেই।', 'circle'); return; }
       const statuses = await Promise.all(show.map((g) => api.gata.status(g.id).catch(() => null)));
       if (!isCurrent()) return;
       list.innerHTML = `<div class="list">${show.map((g, i) => {

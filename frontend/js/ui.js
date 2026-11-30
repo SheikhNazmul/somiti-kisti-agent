@@ -70,7 +70,7 @@ export function isBefore(isoA, isoB) {
 
 /* ---------------- labels (enum values from the API → Bangla) ---------------- */
 export const LABELS = {
-  accountType: { loan: 'ঋণ', gata: 'গাতা', both: 'ঋণ + গাতা' },
+  accountType: { loan: 'ঋণ', gata: 'সমিতি', both: 'ঋণ + সমিতি' },
   day: { sat: 'শনিবার', sun: 'রবিবার', mon: 'সোমবার', tue: 'মঙ্গলবার', wed: 'বুধবার', thu: 'বৃহস্পতিবার', fri: 'শুক্রবার' },
   loanStatus: { active: 'চলমান', closed: 'পরিশোধিত', defaulted: 'খেলাপি' },
   gataStatus: { forming: 'গঠন চলছে', running: 'চলমান', completed: 'সম্পন্ন' },
@@ -147,12 +147,12 @@ const KNOWN = [
   [/every member has already won/i, 'সব সদস্য ইতিমধ্যে পেয়ে গেছেন।'],
   [/payout is only possible in a running group/i, 'শুধু চলমান গ্রুপে পে-আউট করা যায়।'],
   [/members can only be added while the group is forming/i, 'গ্রুপ গঠনের সময়েই শুধু সদস্য যোগ করা যায়।'],
-  [/loan-only member cannot join/i, 'শুধু-ঋণ সদস্য গাতা গ্রুপে যোগ দিতে পারেন না।'],
+  [/loan-only member cannot join/i, 'শুধু-ঋণ সদস্য সমিতি গ্রুপে যোগ দিতে পারেন না।'],
   [/already in this group/i, 'এই সদস্য আগেই এই গ্রুপে আছেন।'],
   [/group is full/i, 'গ্রুপ পূর্ণ হয়ে গেছে।'],
   [/group is not full/i, 'গ্রুপ এখনও পূর্ণ হয়নি।'],
   [/only a forming group can be started/i, 'শুধু গঠনাধীন গ্রুপ চালু করা যায়।'],
-  [/gata group with this name already exists/i, 'এই নামে একটি গাতা গ্রুপ আগে থেকেই আছে।'],
+  [/gata group with this name already exists/i, 'এই নামে একটি সমিতি গ্রুপ আগে থেকেই আছে।'],
   [/member is not in this group/i, 'এই সদস্য এই গ্রুপে নেই।'],
   [/conflicts with existing data/i, 'এই তথ্য আগে থেকেই আছে (যেমন একই ফোন নম্বর বা একই নাম)।'],
   [/only the owner can create admin/i, 'শুধু owner-ই নতুন অ্যাডমিন বানাতে পারেন।'],

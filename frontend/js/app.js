@@ -19,7 +19,7 @@ const NAV = [
   { hash: '#/dashboard', text: 'ড্যাশবোর্ড', short: 'হোম', ic: 'home' },
   { hash: '#/members', text: 'সদস্য', short: 'সদস্য', ic: 'users' },
   { hash: '#/loans', text: 'ঋণ ও বকেয়া', short: 'কিস্তি', ic: 'wallet' },
-  { hash: '#/gata', text: 'গাতা গ্রুপ', short: 'গাতা', ic: 'circle' },
+  { hash: '#/gata', text: 'সমিতি গ্রুপ', short: 'সমিতি', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
   { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
   { hash: '#/settings', text: 'নিয়ম সেটিংস', short: 'নিয়ম', ic: 'sliders', adminOnly: true },
@@ -43,7 +43,7 @@ let shellMounted = false;
 function brandHTML() {
   return `<div class="brand">
     <div class="brand-mark" aria-hidden="true"><span></span></div>
-    <div><div class="brand-name">Islamic Saving Circle</div><div class="brand-sub">Somiti Kisti Agent</div></div>
+    <div><div class="brand-name">সমিতি</div><div class="brand-sub">Somiti Kisti Agent</div></div>
   </div>`;
 }
 

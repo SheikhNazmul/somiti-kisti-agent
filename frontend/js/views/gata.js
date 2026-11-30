@@ -1,4 +1,4 @@
-// Gata (rotating savings circle): group list, group status, join, start, payment, payout.
+// Somiti (rotating savings circle): group list, group status, join, start, payment, payout.
 import { api } from '../api.js';
 import { can } from '../session.js';
 import { getAllMembers, byId, invalidate } from '../data.js';
@@ -16,7 +16,7 @@ export async function renderGata(view, _params, isCurrent) {
     <div class="page-head">
       <div>
         <div class="eyebrow">${icon('circle', 16)} ঘূর্ণায়মান সঞ্চয়</div>
-        <h1>গাতা গ্রুপ</h1>
+        <h1>সমিতি গ্রুপ</h1>
         <p class="sub">প্রতি রাউন্ডে সবাই নির্দিষ্ট টাকা দেন, লটারিতে একজন পুরো টাকা পান।</p>
       </div>
       <div class="head-actions">
@@ -39,7 +39,7 @@ export async function renderGata(view, _params, isCurrent) {
       const groups = await api.gata.listAll({ status: state.status || undefined });
       if (!isCurrent()) return;
       if (!groups.length) {
-        listEl.innerHTML = `<div class="card" style="grid-column:1/-1">${emptyState('কোনো গাতা গ্রুপ নেই।', 'circle')}</div>`;
+        listEl.innerHTML = `<div class="card" style="grid-column:1/-1">${emptyState('কোনো সমিতি গ্রুপ নেই।', 'circle')}</div>`;
         return;
       }
       const statuses = await Promise.all(groups.map((g) => api.gata.status(g.id).catch(() => null)));
@@ -90,7 +90,7 @@ export async function renderGata(view, _params, isCurrent) {
 function groupFormDialog() {
   const freq = Object.entries(LABELS.frequency).map(([value, text]) => ({ value, text }));
   const m = openModal({
-    title: 'নতুন গাতা গ্রুপ',
+    title: 'নতুন সমিতি গ্রুপ',
     sub: 'গ্রুপ তৈরি হলে সদস্য যোগ করুন; সব আসন পূর্ণ হলে গ্রুপ চালু করা যাবে।',
     wide: true,
     body: `<div class="form-grid">
@@ -227,7 +227,7 @@ export async function renderGataDetail(view, params, isCurrent) {
           <select class="select" name="member_id" id="join-sel" required size="8" style="height:auto;background-image:none;padding-right:14px">
             ${options(candidates.map((m) => ({ value: m.id, text: `${m.full_name} · ${m.phone} · ${label('accountType', m.account_type)}` })), '')}
           </select>
-          <small>শুধু "গাতা" বা "ঋণ + গাতা" ধরনের সদস্য যোগ দিতে পারেন — সার্ভার যাচাই করবে।</small></label>`,
+          <small>শুধু "সমিতি" বা "ঋণ + সমিতি" ধরনের সদস্য যোগ দিতে পারেন — সার্ভার যাচাই করবে।</small></label>`,
       submitText: 'যোগ করুন',
       onSubmit: async (fd) => {
         const memberId = Number(fd.get('member_id'));
@@ -257,7 +257,7 @@ export async function renderGataDetail(view, params, isCurrent) {
     // Only member + round are sent: the backend records the group's fixed amount itself.
     const opts = allIds.map((mid) => ({ value: mid, text: `${nameOf(mid)}${paid.includes(mid) ? ' (এই রাউন্ডে দিয়েছেন)' : ''}` }));
     const mdl = openModal({
-      title: 'গাতার জমা নিন',
+      title: 'সমিতির জমা নিন',
       sub: `${esc(group.name)} · প্রতি রাউন্ডের নির্ধারিত টাকা সার্ভার নিজে লিখবে।`,
       body: `
         <label class="field"><span>সদস্য</span>

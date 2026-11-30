@@ -38,7 +38,7 @@ export async function renderMemberDetail(view, params, isCurrent) {
               ${member.status === 'pending' ? '<span class="badge b-orange">অনুমোদনের অপেক্ষায়</span>' : ''}
               ${member.status === 'rejected' ? '<span class="badge b-red">প্রস্তাব বাতিল</span>' : ''}
             </div>
-            ${member.status === 'pending' ? '<p class="form-note" style="margin-top:10px">এই সদস্য ম্যানেজারের প্রস্তাবে যোগ হয়েছেন — অ্যাডমিন অনুমোদন না দিলে তিনি ঋণ নিতে বা Islamic Saving Circle-এ যোগ দিতে পারবেন না। অনুমোদন সদস্য তালিকা থেকে দেওয়া যাবে।</p>' : ''}
+            ${member.status === 'pending' ? '<p class="form-note" style="margin-top:10px">এই সদস্য ম্যানেজারের প্রস্তাবে যোগ হয়েছেন — অ্যাডমিন অনুমোদন না দিলে তিনি ঋণ নিতে বা সমিতি-এ যোগ দিতে পারবেন না। অনুমোদন সদস্য তালিকা থেকে দেওয়া যাবে।</p>' : ''}
             ${member.status === 'rejected' ? '<p class="form-note" style="margin-top:10px">এই সদস্যের প্রস্তাব বাতিল করা হয়েছে।</p>' : ''}
           </div>
           <div class="head-actions">
