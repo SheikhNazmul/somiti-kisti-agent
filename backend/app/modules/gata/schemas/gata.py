@@ -75,6 +75,22 @@ class GataPaymentOut(BaseModel):
     sender_number: str | None
 
 
+class GataPayoutCreate(BaseModel):
+    payment_method: PaymentMethod = PaymentMethod.cash
+    transaction_id: str | None = Field(default=None, max_length=64)
+    receiver_number: str | None = Field(default=None, max_length=20)
+
+    @model_validator(mode="after")
+    def _require_transaction_id_for_mobile(self):
+        if self.payment_method != PaymentMethod.cash and not (
+            self.transaction_id and self.transaction_id.strip()
+        ):
+            raise ValueError(
+                "A transaction ID is required for bKash/Nagad payments"
+            )
+        return self
+
+
 class GataPayoutOut(BaseModel):
     group_id: int
     round_number: int
@@ -82,6 +98,28 @@ class GataPayoutOut(BaseModel):
     winner_name: str
     payout_amount: Decimal
     group_status: GataGroupStatus
+    payment_method: PaymentMethod
+    transaction_id: str | None
+    receiver_number: str | None
+    paid_by_name: str
+    paid_by_role: str
+    paid_on: date
+
+
+class GataPayoutHistoryOut(BaseModel):
+    """One won round. Payment fields are null for rounds won before
+    payout recording existed — the UI shows those as not recorded."""
+
+    round_number: int
+    winner_member_id: int
+    winner_name: str
+    amount: Decimal
+    payment_method: PaymentMethod | None
+    transaction_id: str | None
+    receiver_number: str | None
+    paid_by_name: str | None
+    paid_by_role: str | None
+    paid_on: date | None
 
 
 class GataStatusOut(BaseModel):

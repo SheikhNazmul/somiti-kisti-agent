@@ -7,6 +7,10 @@ from their own module.
 """
 
 from app.db.session import SessionDep
-from app.modules.users.dependencies import AdminUser, CurrentUser
+from app.modules.users.dependencies import (
+    AdminOrManagerUser,
+    AdminUser,
+    CurrentUser,
+)
 
-__all__ = ["AdminUser", "CurrentUser", "SessionDep"]
+__all__ = ["AdminOrManagerUser", "AdminUser", "CurrentUser", "SessionDep"]

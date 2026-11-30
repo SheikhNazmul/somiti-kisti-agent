@@ -10,15 +10,19 @@ from app.modules.gata.models import (
     GataGroupStatus,
     GataMember,
     GataPayment,
+    GataPayout,
 )
 from app.modules.gata.schemas import (
     GataGroupCreate,
     GataPaymentCreate,
+    GataPayoutCreate,
+    GataPayoutHistoryOut,
     GataPayoutOut,
     GataStatusOut,
 )
 from app.modules.members import repositories as member_repositories
 from app.modules.members.models import AccountType, MemberStatus
+from app.modules.users import repositories as user_repositories
 from app.modules.users.models import User
 
 
@@ -160,7 +164,12 @@ async def record_payment(
     return payment
 
 
-async def payout(session: AsyncSession, group_id: int) -> GataPayoutOut:
+async def payout(
+    session: AsyncSession,
+    group_id: int,
+    data: GataPayoutCreate,
+    current_user: User,
+) -> GataPayoutOut:
     group = await get_group(session, group_id)
     if group.status != GataGroupStatus.running:
         raise ConflictError("Payout is only possible in a running group")
@@ -194,14 +203,98 @@ async def payout(session: AsyncSession, group_id: int) -> GataPayoutOut:
     member = await member_repositories.get_member_by_id(
         session, winner.member_id
     )
+    # Record how the pot was handed over and who handed it over, so the
+    # group's history can show it to every staff member afterwards.
+    payout_row = GataPayout(
+        group_id=group.id,
+        round_number=round_now,
+        winner_member_id=winner.member_id,
+        amount=group.amount * group.total_slots,
+        payment_method=data.payment_method,
+        transaction_id=data.transaction_id,
+        receiver_number=data.receiver_number,
+        paid_by=current_user.id,
+        paid_on=today_dhaka(),
+    )
+    await repositories.add_payout(session, payout_row)
+    role = getattr(current_user.role, "value", current_user.role)
     return GataPayoutOut(
         group_id=group.id,
         round_number=round_now,
         winner_member_id=winner.member_id,
         winner_name=member.full_name if member else "",
-        payout_amount=group.amount * group.total_slots,
+        payout_amount=payout_row.amount,
         group_status=group.status,
+        payment_method=payout_row.payment_method,
+        transaction_id=payout_row.transaction_id,
+        receiver_number=payout_row.receiver_number,
+        paid_by_name=current_user.full_name,
+        paid_by_role=str(role),
+        paid_on=payout_row.paid_on,
     )
+
+
+async def list_payout_history(
+    session: AsyncSession, group_id: int
+) -> list[GataPayoutHistoryOut]:
+    """Every won round, oldest first. Rounds won before payout recording
+    existed still appear — with the payment fields empty, never invented."""
+    group = await get_group(session, group_id)
+    members = await repositories.list_members(session, group.id)
+    payouts = {
+        row.round_number: row
+        for row in await repositories.list_payouts(session, group.id)
+    }
+    history: list[GataPayoutHistoryOut] = []
+    won = sorted(
+        (m for m in members if m.has_won and m.won_round is not None),
+        key=lambda m: m.won_round,
+    )
+    for gata_member in won:
+        member = await member_repositories.get_member_by_id(
+            session, gata_member.member_id
+        )
+        row = payouts.get(gata_member.won_round)
+        if row is None:
+            history.append(
+                GataPayoutHistoryOut(
+                    round_number=gata_member.won_round,
+                    winner_member_id=gata_member.member_id,
+                    winner_name=member.full_name if member else "",
+                    amount=group.amount * group.total_slots,
+                    payment_method=None,
+                    transaction_id=None,
+                    receiver_number=None,
+                    paid_by_name=None,
+                    paid_by_role=None,
+                    paid_on=None,
+                )
+            )
+            continue
+        giver = (
+            await user_repositories.get_user_by_id(session, row.paid_by)
+            if row.paid_by is not None
+            else None
+        )
+        history.append(
+            GataPayoutHistoryOut(
+                round_number=row.round_number,
+                winner_member_id=row.winner_member_id,
+                winner_name=member.full_name if member else "",
+                amount=row.amount,
+                payment_method=row.payment_method,
+                transaction_id=row.transaction_id,
+                receiver_number=row.receiver_number,
+                paid_by_name=giver.full_name if giver else None,
+                paid_by_role=(
+                    str(getattr(giver.role, "value", giver.role))
+                    if giver
+                    else None
+                ),
+                paid_on=row.paid_on,
+            )
+        )
+    return history
 
 
 async def get_status(

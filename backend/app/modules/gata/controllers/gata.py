@@ -9,10 +9,17 @@ from app.modules.gata.schemas import (
     GataMemberOut,
     GataPaymentCreate,
     GataPaymentOut,
+    GataPayoutCreate,
+    GataPayoutHistoryOut,
     GataPayoutOut,
     GataStatusOut,
 )
-from app.modules.gata.dependencies import SessionDep, AdminUser, CurrentUser
+from app.modules.gata.dependencies import (
+    SessionDep,
+    AdminUser,
+    AdminOrManagerUser,
+    CurrentUser,
+)
 
 gata_router = APIRouter(prefix="/gata/groups", tags=["gata"])
 
@@ -85,9 +92,21 @@ async def record_payment(
 
 @gata_router.post("/{group_id}/payout", response_model=GataPayoutOut)
 async def payout(
-    group_id: int, session: SessionDep, admin: AdminUser
+    group_id: int,
+    data: GataPayoutCreate,
+    session: SessionDep,
+    staff: AdminOrManagerUser,
 ) -> GataPayoutOut:
-    return await services.payout(session, group_id)
+    return await services.payout(session, group_id, data, staff)
+
+
+@gata_router.get(
+    "/{group_id}/payouts", response_model=list[GataPayoutHistoryOut]
+)
+async def list_payouts(
+    group_id: int, session: SessionDep, current_user: CurrentUser
+):
+    return await services.list_payout_history(session, group_id)
 
 
 @gata_router.get("/{group_id}/status", response_model=GataStatusOut)

@@ -134,3 +134,48 @@ class GataPayment(Base, TimeStampMixin):
     sender_number: Mapped[str | None] = mapped_column(
         String(20), nullable=True
     )
+
+
+class GataPayout(Base, TimeStampMixin):
+    """One row per round: who won, how the pot was handed over, and by whom.
+
+    Written at payout time. Rounds won before this table existed have no
+    row — the history view marks those as not recorded instead of
+    inventing a method or a giver.
+    """
+
+    __tablename__ = "gata_payouts"
+    __table_args__ = (
+        UniqueConstraint(
+            "group_id", "round_number", name="uq_gata_payouts_group_round"
+        ),
+        CheckConstraint("amount > 0", name="ck_gata_payouts_amount_positive"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("gata_groups.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    round_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    winner_member_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("members.id"), nullable=False
+    )
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    payment_method: Mapped[PaymentMethod] = mapped_column(
+        Enum(PaymentMethod, name="payment_method", native_enum=False, length=10),
+        nullable=False,
+        default=PaymentMethod.cash,
+        server_default=PaymentMethod.cash.value,
+    )
+    transaction_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    receiver_number: Mapped[str | None] = mapped_column(
+        String(20), nullable=True
+    )
+    paid_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    paid_on: Mapped[date] = mapped_column(Date, nullable=False)

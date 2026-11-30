@@ -9,6 +9,7 @@ from app.modules.gata.models import (
     GataGroupStatus,
     GataMember,
     GataPayment,
+    GataPayout,
 )
 
 
@@ -115,6 +116,23 @@ async def add_payment(
     session.add(payment)
     await session.flush()
     return payment
+
+
+async def add_payout(session: AsyncSession, payout: GataPayout) -> GataPayout:
+    session.add(payout)
+    await session.flush()
+    return payout
+
+
+async def list_payouts(
+    session: AsyncSession, group_id: int
+) -> list[GataPayout]:
+    result = await session.scalars(
+        select(GataPayout)
+        .where(GataPayout.group_id == group_id)
+        .order_by(GataPayout.round_number)
+    )
+    return list(result.all())
 
 
 async def sum_collected_between(
