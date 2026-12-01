@@ -278,6 +278,13 @@ export const api = {
     aiSuggestion: (question) => request('/portal/ai-suggestion', { method: 'POST', json: { question }, memberAuth: true, timeout: 120000 }),
   },
 
+  reminders: {
+    // Due-installment SMS reminders (office staff). The gateway is
+    // configured on the server; status says whether sending is possible.
+    status: () => request('/reminders/status'),
+    sendDue: () => request('/reminders/due', { method: 'POST', timeout: 120000 }),
+  },
+
   complaints: {
     // Staff side of the member complaints: office staff read the list
     // and mark a complaint resolved once they have acted on it.

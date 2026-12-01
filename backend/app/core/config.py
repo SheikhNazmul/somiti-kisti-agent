@@ -63,6 +63,20 @@ class Settings(BaseSettings):
     def LLM_API_KEY_VALUE(self) -> str:
         return self.LLM_API_KEY.get_secret_value()
 
+    # SMS reminders (BulkSMSBD-style gateway). Empty key/sender means
+    # reminders are not configured — nothing is sent.
+    SMS_API_KEY: SecretStr = SecretStr("")
+    SMS_SENDER_ID: str = ""
+    SMS_API_URL: str = "https://api.bulksmsbd.net/api/smsapi"
+
+    @property
+    def SMS_API_KEY_VALUE(self) -> str:
+        return self.SMS_API_KEY.get_secret_value()
+
+    @property
+    def SMS_CONFIGURED(self) -> bool:
+        return bool(self.SMS_API_KEY_VALUE and self.SMS_SENDER_ID)
+
     @property
     def DATABASE_URL(self) -> URL:        return URL.create(
             drivername="postgresql+asyncpg",

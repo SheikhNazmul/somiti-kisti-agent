@@ -51,6 +51,7 @@ async def list_members(
         query = query.where(
             or_(
                 Member.full_name.ilike(pattern),
+                Member.name_bn.ilike(pattern),
                 Member.phone.ilike(pattern),
             )
         )

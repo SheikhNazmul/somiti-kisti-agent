@@ -32,6 +32,7 @@ async def create_member(
         raise ConflictError("A member with this phone already exists")
     member = Member(
         full_name=data.full_name,
+        name_bn=data.name_bn,
         phone=data.phone,
         nid_last4=data.nid_last4,
         area_id=data.area_id,
@@ -120,7 +121,7 @@ async def update_member(
         if area is None:
             raise NotFoundError("Area not found")
         member.area_id = data.area_id
-    for field in ("full_name", "nid_last4", "joined_on", "is_active"):
+    for field in ("full_name", "name_bn", "nid_last4", "joined_on", "is_active"):
         value = getattr(data, field)
         if value is not None:
             setattr(member, field, value)

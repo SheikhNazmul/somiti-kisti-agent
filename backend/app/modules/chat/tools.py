@@ -185,6 +185,7 @@ async def _find_member(session: AsyncSession, args: dict[str, Any]) -> dict:
             {
                 "id": member.id,
                 "full_name": member.full_name,
+                "name_bn": member.name_bn,
                 "phone": member.phone,
                 "area_id": member.area_id,
                 "area_name": context["area_name"],

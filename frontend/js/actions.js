@@ -105,6 +105,9 @@ export async function memberFormDialog(member = null) {
     <div class="form-grid">
       <label class="field full"><span>পূর্ণ নাম</span>
         <input class="input" name="full_name" required minlength="3" maxlength="120" value="${esc(member?.full_name || '')}" placeholder="যেমন: রহিমা খাতুন"></label>
+      <label class="field full"><span>বাংলা নাম (ঐচ্ছিক)</span>
+        <input class="input" name="name_bn" maxlength="120" value="${esc(member?.name_bn || '')}" placeholder="যেমন: মোঃ সোহেল রানা">
+        <small>বাংলা নাম দিলে AI চ্যাটে বাংলা নামে খুঁজলেও সদস্যকে পাওয়া যাবে।</small></label>
       <label class="field"><span>ফোন নম্বর</span>
         <input class="input" name="phone" required minlength="6" maxlength="20" inputmode="tel" value="${esc(member?.phone || '')}" placeholder="01XXXXXXXXX">
         <small>প্রতিটি সদস্যের ফোন নম্বর আলাদা হতে হবে।</small></label>
@@ -131,6 +134,7 @@ export async function memberFormDialog(member = null) {
       const toLatin = (s) => String(s).replace(/[০-৯]/g, (d) => String(bnDigits.indexOf(d)));
       const data = {
         full_name: String(fd.get('full_name')).trim(),
+        name_bn: String(fd.get('name_bn') || '').trim() || null,
         phone: toLatin(String(fd.get('phone')).trim()),
         nid_last4: toLatin(String(fd.get('nid_last4')).trim()),
         area_id: Number(fd.get('area_id')),

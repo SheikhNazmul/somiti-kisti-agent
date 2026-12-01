@@ -9,6 +9,7 @@ from app.modules.members.models import AccountType, MemberStatus
 
 class MemberCreate(BaseModel):
     full_name: str = Field(min_length=3, max_length=120)
+    name_bn: str | None = Field(default=None, max_length=120)
     phone: str = Field(min_length=6, max_length=20)
     nid_last4: str = Field(min_length=4, max_length=4)
     area_id: int
@@ -18,6 +19,7 @@ class MemberCreate(BaseModel):
 
 class MemberUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=3, max_length=120)
+    name_bn: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, min_length=6, max_length=20)
     nid_last4: str | None = Field(default=None, min_length=4, max_length=4)
     area_id: int | None = None
@@ -34,6 +36,7 @@ class MemberOut(BaseModel):
 
     id: int
     full_name: str
+    name_bn: str | None = None
     phone: str
     nid_last4: str
     area_id: int

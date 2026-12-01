@@ -16,6 +16,7 @@ from app.modules.knowledge.controllers import knowledge_router
 from app.modules.loans.controllers import loans_router
 from app.modules.members.controllers import members_router
 from app.modules.portal.controllers import portal_router
+from app.modules.reminders.controllers import reminders_router
 from app.modules.settings.controllers import settings_router
 from app.modules.users.controllers import auth_router, users_router
 
@@ -52,6 +53,7 @@ api_router.include_router(members_router)
 api_router.include_router(portal_router)
 api_router.include_router(portal_complaints_router)
 api_router.include_router(complaints_router)
+api_router.include_router(reminders_router)
 api_router.include_router(loans_router)
 api_router.include_router(installments_router)
 api_router.include_router(gata_router)

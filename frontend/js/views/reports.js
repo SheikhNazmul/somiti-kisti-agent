@@ -8,7 +8,7 @@ import { session, can } from '../session.js';
 import { getAreas, getAllMembers, byId, getDueEnriched } from '../data.js';
 import {
   esc, icon, money, num, fmtDate, todayISO, toNumber, label,
-  skeletonRows, emptyState, errorState, toast,
+  skeletonRows, emptyState, errorState, toast, confirmDialog, errorText,
 } from '../ui.js';
 
 const METHOD = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad' };
@@ -65,7 +65,10 @@ export async function renderReports(view, _params, isCurrent) {
     <section class="card" style="margin-bottom:18px">
       <div class="card-head">
         <div><h3>বকেয়া তালিকা</h3><p id="rep-due-sub">নির্বাচিত মাস পর্যন্ত পরিশোধ হয়নি এমন কিস্তি</p></div>
-        <button class="btn btn-ghost btn-sm no-print" id="rep-due-csv">${icon('list', 16)} CSV</button>
+        <div class="no-print" style="display:flex;gap:8px">
+          ${can.sendReminders() ? `<button class="btn btn-black btn-sm" id="rep-sms">${icon('send', 16)} SMS রিমাইন্ডার</button>` : ''}
+          <button class="btn btn-ghost btn-sm" id="rep-due-csv">${icon('list', 16)} CSV</button>
+        </div>
       </div>
       <div id="rep-due">${skeletonRows(3)}</div>
     </section>
@@ -95,6 +98,31 @@ export async function renderReports(view, _params, isCurrent) {
   };
   wireCsv('rep-col-csv', 'collections', 'collections.csv', ['Collector', 'Area', 'Ajker aday (BDT)', 'Mot aday (BDT)']);
   wireCsv('rep-due-csv', 'due', 'bokeya.csv', ['Member', 'Phone', 'Area', 'Loan', 'Kisti no', 'Tarikh', 'Kisti (BDT)', 'Joma (BDT)', 'Baki (BDT)']);
+  const smsBtn = $('rep-sms');
+  if (smsBtn) {
+    smsBtn.addEventListener('click', async () => {
+      let status;
+      try { status = await api.reminders.status(); } catch { status = null; }
+      if (!status || !status.configured) {
+        toast('SMS gateway configure করা নেই — আগে সার্ভারে SMS_API_KEY ও SMS_SENDER_ID বসাতে হবে', 'warn', 6000);
+        return;
+      }
+      const yes = await confirmDialog({
+        title: 'SMS রিমাইন্ডার পাঠাবেন?',
+        body: 'আজ পর্যন্ত বকেয়া আছে এমন প্রতিটি সদস্যকে একটি করে SMS যাবে — কয়টি কিস্তি বকেয়া আর মোট কত টাকা, সেটা লিখে।',
+        confirmText: 'পাঠিয়ে দিন',
+      });
+      if (!yes) return;
+      smsBtn.disabled = true;
+      try {
+        const res = await api.reminders.sendDue();
+        toast(`SMS পাঠানো হয়েছে: ${num(res.sent)} জন · ব্যর্থ: ${num(res.failed)} জন (বকেয়া সদস্য ${num(res.members_due)} জন)`, 'ok', 6000);
+      } catch (err) {
+        toast(errorText(err), 'warn', 6000);
+      }
+      smsBtn.disabled = false;
+    });
+  }
   wireCsv('rep-pay-csv', 'payouts', 'payouts.csv', ['Group', 'Round', 'Winner', 'Taka (BDT)', 'Madhyom', 'Diyechen', 'Tarikh']);
   wireCsv('rep-mem-csv', 'members', 'members.csv', ['Member no', 'Naam', 'Phone', 'Area', 'Dhoron', 'Obostha', 'Jogdan']);
 

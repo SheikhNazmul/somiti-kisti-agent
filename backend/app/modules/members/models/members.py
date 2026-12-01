@@ -31,6 +31,7 @@ class Member(Base, TimeStampMixin):
     full_name: Mapped[str] = mapped_column(
         String(120), nullable=False, index=True
     )
+    name_bn: Mapped[str | None] = mapped_column(String(120), nullable=True)
     phone: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     nid_last4: Mapped[str] = mapped_column(String(4), nullable=False)
     area_id: Mapped[int] = mapped_column(
