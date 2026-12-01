@@ -8,6 +8,8 @@ import { renderLanding } from './views/landing.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderMembers } from './views/members.js';
 import { renderMemberDetail } from './views/member-detail.js';
+import { renderPassbook } from './views/passbook.js';
+import { renderReports } from './views/reports.js';
 import { renderLoans } from './views/loans.js';
 import { renderGata, renderGataDetail } from './views/gata.js';
 import { renderChat } from './views/chat.js';
@@ -22,6 +24,7 @@ const NAV = [
   { hash: '#/loans', text: 'ঋণ ও বকেয়া', short: 'কিস্তি', ic: 'wallet' },
   { hash: '#/gata', text: 'Islamic ঘূর্ণায়মান সঞ্চয়', short: 'সঞ্চয়', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
+  { hash: '#/reports', text: 'রিপোর্ট', short: 'রিপোর্ট', ic: 'book' },
   { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
   { hash: '#/settings', text: 'নিয়ম সেটিংস', short: 'নিয়ম', ic: 'sliders', adminOnly: true },
 ];
@@ -30,6 +33,8 @@ const ROUTES = [
   { re: /^#\/dashboard$/, view: renderDashboard },
   { re: /^#\/members$/, view: renderMembers },
   { re: /^#\/members\/(\d+)$/, view: renderMemberDetail },
+  { re: /^#\/members\/(\d+)\/passbook$/, view: renderPassbook },
+  { re: /^#\/reports$/, view: renderReports },
   { re: /^#\/loans$/, view: renderLoans },
   { re: /^#\/gata$/, view: renderGata },
   { re: /^#\/gata\/(\d+)$/, view: renderGataDetail },

@@ -653,3 +653,20 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; backgroun
 @media (prefers-reduced-motion: reduce) {
   .land-live::before { animation: none; }
 }
+
+/* ===== Round 11: member passbook + reports ===== */
+.pb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.pb-sec { margin: 22px 0 10px; font-size: 17px; }
+.pb-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 6px; }
+.pb-stats > div { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px 14px; }
+.pb-stats span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.pb-stats b { font-size: 17px; color: var(--ink); }
+@media (max-width: 720px) { .pb-stats { grid-template-columns: repeat(2, 1fr); } }
+
+@media print {
+  .sidebar, .topbar, .bottom-nav, .no-print { display: none !important; }
+  .shell { display: block !important; }
+  .main { padding: 0 !important; }
+  body { background: #fff !important; }
+  .card { box-shadow: none !important; break-inside: avoid; }
+}

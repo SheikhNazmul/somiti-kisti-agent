@@ -42,6 +42,7 @@ export async function renderMemberDetail(view, params, isCurrent) {
             ${member.status === 'rejected' ? '<p class="form-note" style="margin-top:10px">এই সদস্যের প্রস্তাব বাতিল করা হয়েছে।</p>' : ''}
           </div>
           <div class="head-actions">
+            <a class="btn btn-ghost btn-sm" href="#/members/${member.id}/passbook">${icon('book', 16)} পাসবুক</a>
             ${can.editMembers() ? `<button class="btn btn-ghost btn-sm" id="edit-member">${icon('edit', 16)} সম্পাদনা</button>` : ''}
             ${can.manageLoans() ? `<button class="btn btn-black btn-sm" id="new-loan">${icon('plus', 16)} নতুন ঋণ</button>` : ''}
             ${can.deleteMembers() ? `<button class="btn btn-danger btn-sm" id="del-member">${icon('trash', 16)} মুছুন</button>` : ''}
