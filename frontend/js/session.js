@@ -47,4 +47,5 @@ export const can = {
   manageUsers: is('admin'),                // /users: create accounts, roles, password resets
   manageSettings: is('admin'),             // PUT /settings: the somiti's loan rules
   viewCollectionArea: is('admin', 'manager'), // GET /collections/area (per-collector totals)
+  viewComplaints: is('admin', 'manager'),  // GET /complaints + resolve (member complaints to the office)
 };

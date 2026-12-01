@@ -15,6 +15,10 @@ import { renderGata, renderGataDetail } from './views/gata.js';
 import { renderChat } from './views/chat.js';
 import { renderUsers } from './views/users.js';
 import { renderSettings } from './views/settings.js';
+import { renderPassbook } from './views/passbook.js';
+import { renderReports } from './views/reports.js';
+import { renderComplaints } from './views/complaints.js';
+import { renderAiSuggestion } from './views/ai-suggestion.js';
 
 const app = document.getElementById('app');
 
@@ -24,6 +28,8 @@ const NAV = [
   { hash: '#/loans', text: 'ঋণ ও বকেয়া', short: 'কিস্তি', ic: 'wallet' },
   { hash: '#/gata', text: 'Islamic ঘূর্ণায়মান সঞ্চয়', short: 'সঞ্চয়', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
+  { hash: '#/reports', text: 'রিপোর্ট', short: 'রিপোর্ট', ic: 'book' },
+  { hash: '#/complaints', text: 'অভিযোগ', short: 'অভিযোগ', ic: 'alert', mgrOnly: true },
   { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
   { hash: '#/settings', text: 'নিয়ম সেটিংস', short: 'নিয়ম', ic: 'sliders', adminOnly: true },
 ];
@@ -32,6 +38,9 @@ const ROUTES = [
   { re: /^#\/dashboard$/, view: renderDashboard },
   { re: /^#\/members$/, view: renderMembers },
   { re: /^#\/members\/(\d+)$/, view: renderMemberDetail },
+  { re: /^#\/members\/(\d+)\/passbook$/, view: renderPassbook },
+  { re: /^#\/reports$/, view: renderReports },
+  { re: /^#\/complaints$/, view: renderComplaints },
   { re: /^#\/loans$/, view: renderLoans },
   { re: /^#\/gata$/, view: renderGata },
   { re: /^#\/gata\/(\d+)$/, view: renderGataDetail },
@@ -57,7 +66,7 @@ function mountShell() {
       <aside class="sidebar">
         ${brandHTML()}
         <nav class="nav" aria-label="প্রধান মেনু">
-          ${NAV.filter((n) => !n.adminOnly || can.manageUsers()).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic)}<span>${n.text}</span></a>`).join('')}
+          ${NAV.filter((n) => (!n.adminOnly || can.manageUsers()) && (!n.mgrOnly || can.viewComplaints())).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic)}<span>${n.text}</span></a>`).join('')}
         </nav>
         <div class="side-foot">
           <div class="user-card">
@@ -81,7 +90,7 @@ function mountShell() {
         <main class="main" id="view" tabindex="-1"></main>
       </div>
       <nav class="bottom-nav" aria-label="মোবাইল মেনু">
-        ${NAV.filter((n) => !n.adminOnly || can.manageUsers()).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic, 20)}<span>${n.short}</span></a>`).join('')}
+        ${NAV.filter((n) => (!n.adminOnly || can.manageUsers()) && (!n.mgrOnly || can.viewComplaints())).map((n) => `<a href="${n.hash}" data-nav="${n.hash}">${icon(n.ic, 20)}<span>${n.short}</span></a>`).join('')}
         <a href="#/logout" data-logout>${icon('logout', 20)}<span>বের হন</span></a>
       </nav>
     </div>`;
@@ -113,17 +122,20 @@ async function route() {
     shellMounted = false;
     // Member portal: a member token opens only his own passbook.
     if (memberTokenStore.get()) {
+      const memberLogout = () => {
+        memberTokenStore.clear();
+        location.hash = '#/member-login';
+      };
+      if (hash === '#/my/ai') {
+        renderAiSuggestion(app, { onLogout: memberLogout });
+        return;
+      }
       if (hash !== '#/my') history.replaceState(null, '', '#/my');
-      renderMyPassbook(app, {
-        onLogout: () => {
-          memberTokenStore.clear();
-          location.hash = '#/member-login';
-        },
-      });
+      renderMyPassbook(app, { onLogout: memberLogout });
       return;
     }
-    if (hash === '#/member-login' || hash === '#/my') {
-      if (hash === '#/my') history.replaceState(null, '', '#/member-login');
+    if (hash === '#/member-login' || hash === '#/my' || hash === '#/my/ai') {
+      if (hash !== '#/member-login') history.replaceState(null, '', '#/member-login');
       renderMemberLogin(app, {
         onLoggedIn: () => { location.hash = '#/my'; },
       });

@@ -8,6 +8,8 @@ from app.modules.loans.schemas import LoanOut
 from app.modules.members.schemas import MemberBalanceOut, MemberOut
 
 __all__ = [
+    "PortalAiAsk",
+    "PortalAiReply",
     "PortalChangePassword",
     "PortalGroupOut",
     "PortalLogin",
@@ -67,3 +69,14 @@ class PortalMeOut(BaseModel):
     due_installments: list[InstallmentOut]
     groups: list[PortalGroupOut]
     winnings: list[PortalWinningOut]
+
+
+class PortalAiAsk(BaseModel):
+    """A member asks the AI for a suggestion about his own somiti
+    account — his loans, installments or savings."""
+
+    question: str = Field(min_length=3, max_length=500)
+
+
+class PortalAiReply(BaseModel):
+    reply: str

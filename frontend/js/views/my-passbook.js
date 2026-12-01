@@ -41,7 +41,10 @@ export async function renderMyPassbook(root, { onLogout }) {
           <h1 style="font-size:26px">${esc(m.full_name)}</h1>
           <p class="sub">হিসাবের বিবরণী · ${esc(fmtDate(todayISO()))} পর্যন্ত</p>
         </div>
-        <button class="btn btn-black no-print" id="m-print">${icon('book', 16)} প্রিন্ট / PDF</button>
+        <div class="no-print" style="display:flex;gap:8px">
+          <a class="btn btn-ghost" href="#/my/ai">${icon('spark', 16)} AI পরামর্শ</a>
+          <button class="btn btn-black" id="m-print">${icon('book', 16)} প্রিন্ট / PDF</button>
+        </div>
       </div>
       <dl class="kv" style="margin-top:6px">
         <dt>ফোন</dt><dd>${esc(m.phone)}</dd>
@@ -115,9 +118,55 @@ export async function renderMyPassbook(root, { onLogout }) {
           <input class="input" type="password" name="new_password" autocomplete="new-password" required minlength="6"></label>
         <button class="btn btn-black" type="submit" id="m-pw-btn">বদলে ফেলুন</button>
       </form>
+    </section>
+
+    <section class="card no-print" style="margin-top:18px">
+      <div class="card-head"><div><h3>অ্যাডমিনকে অভিযোগ করুন</h3><p>কোনো সমস্যা বা অভিযোগ থাকলে এখানে লিখে পাঠান — অফিস দেখে ব্যবস্থা নেবে</p></div></div>
+      <form id="m-complaint-form" novalidate style="max-width:560px">
+        <div class="form-error hidden" id="m-complaint-error" role="alert"></div>
+        <label class="field"><span>আপনার অভিযোগ</span>
+          <textarea class="input" name="message" rows="3" required minlength="5" maxlength="2000" placeholder="যেমন: গত সপ্তাহে কালেক্টর আসেননি…"></textarea></label>
+        <button class="btn btn-black" type="submit" id="m-complaint-btn">${icon('send', 16)} অভিযোগ পাঠান</button>
+      </form>
+      <div id="m-complaints" style="margin-top:14px"></div>
     </section>`;
 
   view.querySelector('#m-print').addEventListener('click', () => window.print());
+
+  const complaintsBox = view.querySelector('#m-complaints');
+  const renderComplaints = (rows) => {
+    if (!rows.length) { complaintsBox.innerHTML = ''; return; }
+    complaintsBox.innerHTML = `<p class="small muted" style="margin:0 0 8px">আপনার আগের অভিযোগ:</p>` + rows.map((c) => `
+      <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+          <span class="small muted">${esc(fmtDate((c.created_at || '').slice(0, 10)))}</span>
+          ${c.status === 'resolved' ? '<span class="badge b-green">সমাধান হয়েছে</span>' : '<span class="badge b-orange">অপেক্ষমাণ</span>'}
+        </div>
+        <p style="margin:6px 0 0">${esc(c.message)}</p>
+      </div>`).join('');
+  };
+  const loadComplaints = async () => {
+    try { renderComplaints(await api.portal.myComplaints()); } catch { /* list is a bonus; the form still works */ }
+  };
+  loadComplaints();
+  view.querySelector('#m-complaint-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const errEl = view.querySelector('#m-complaint-error');
+    errEl.classList.add('hidden');
+    const btn = view.querySelector('#m-complaint-btn');
+    btn.disabled = true;
+    try {
+      await api.portal.createComplaint({ message: String(fd.get('message') || '').trim() });
+      toast('অভিযোগ পাঠানো হয়েছে — অফিস দেখবে');
+      e.target.reset();
+      loadComplaints();
+    } catch (err) {
+      errEl.textContent = errorText(err);
+      errEl.classList.remove('hidden');
+    }
+    btn.disabled = false;
+  });
   view.querySelector('#m-pw-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);

@@ -3,6 +3,8 @@ from fastapi import APIRouter
 from app.modules.portal import services
 from app.modules.portal.dependencies import CurrentMember, SessionDep
 from app.modules.portal.schemas import (
+    PortalAiAsk,
+    PortalAiReply,
     PortalChangePassword,
     PortalLogin,
     PortalMeOut,
@@ -37,3 +39,11 @@ async def change_password(
     session: SessionDep, member: CurrentMember, data: PortalChangePassword
 ):
     await services.change_password(session, member, data)
+
+
+@portal_router.post("/ai-suggestion", response_model=PortalAiReply)
+async def ai_suggestion(
+    session: SessionDep, member: CurrentMember, data: PortalAiAsk
+):
+    """AI advice about the member's own loans, dues and savings."""
+    return await services.ai_suggestion(session, member, data)

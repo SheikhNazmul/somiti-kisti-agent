@@ -8,7 +8,10 @@ from app.core.dates import today_dhaka
 from app.core.errors import ConflictError, UnauthorizedError
 from app.core.security import hash_password, verify_password
 from app.modules.areas import repositories as area_repositories
+from app.integrations.llm.client import generate_reply
+from app.modules.chat.schemas import ChatMessage
 from app.modules.gata import services as gata_services
+from app.modules.knowledge import services as knowledge_services
 from app.modules.installments import services as installment_services
 from app.modules.installments.schemas import InstallmentOut
 from app.modules.loans import services as loan_services
@@ -19,6 +22,8 @@ from app.modules.members.models import Member, MemberStatus
 from app.modules.members.schemas import MemberOut
 from app.modules.portal import repositories
 from app.modules.portal.schemas import (
+    PortalAiAsk,
+    PortalAiReply,
     PortalChangePassword,
     PortalGroupOut,
     PortalLogin,
@@ -28,6 +33,7 @@ from app.modules.portal.schemas import (
 )
 
 __all__ = [
+    "ai_suggestion",
     "change_password",
     "login",
     "my_passbook",
@@ -162,3 +168,70 @@ async def my_passbook(session: AsyncSession, member: Member) -> PortalMeOut:
         groups=groups,
         winnings=winnings,
     )
+
+
+_AI_SYSTEM_PROMPT = """তুমি Kisti Apa সমিতির একজন সদস্য-বান্ধব AI সহকারী। একজন সদস্য তার নিজের ঋণ, কিস্তি আর সঞ্চয় নিয়ে পরামর্শ চাইছেন।
+
+নিয়ম:
+- উত্তরে শুধু নিচে দেওয়া সদস্যের নিজের তথ্য আর সমিতির নিয়ম ব্যবহার করবে। তথ্যে যা নেই, তা বানিয়ে বলবে না — দরকার হলে বলবে এই তথ্য তোমার কাছে নেই, অফিসে যোগাযোগ করতে।
+- পরামর্শ হবে ব্যবহারিক আর সহজ: কিস্তি কীভাবে সময়মতো দেওয়া যায়, বকেয়া কীভাবে শোধ করা যায়, সঞ্চয়ে কীভাবে নিয়মিত থাকা যায় — এই ধরনের।
+- সদস্য যে ভাষায় প্রশ্ন করেছেন, সেই ভাষায় উত্তর দেবে — বাংলা প্রশ্নে বাংলা, Banglish (Roman) প্রশ্নে Roman, English প্রশ্নে English।
+- উত্তর ছোট আর পরিষ্কার রাখবে, দরকার হলে ২-৪টি পয়েন্টে ভাগ করবে। টাকার অঙ্ক ইংরেজি সংখ্যায় লিখবে।
+- তুমি কোনো লেনদেন করতে পারো না — টাকা নেওয়া, কিস্তি জমা করা বা পে-আউট তুমি করতে পারো না; সেগুলোর জন্য কালেক্টর বা অফিসের কথা বলবে।"""
+
+
+async def ai_suggestion(
+    session: AsyncSession, member: Member, data: PortalAiAsk
+) -> PortalAiReply:
+    """One AI answer built from the member's own passbook numbers plus
+    the somiti rule book — the member sees advice about his own
+    account, never anyone else's."""
+    me = await my_passbook(session, member)
+    balance = me.balance
+    due_total = sum(
+        (row.amount_due - row.amount_paid for row in me.due_installments),
+        start=balance.remaining.__class__(0),
+    )
+    lines = [
+        f"সদস্যের নাম: {member.full_name}",
+        f"এলাকা: {me.area_name or 'জানা নেই'}",
+        (
+            f"ঋণের হিসাব: মোট ঋণ {balance.loan_total} টাকা, "
+            f"মোট জমা {balance.total_paid} টাকা, "
+            f"বাকি {balance.remaining} টাকা, "
+            f"মোট লেট ফি {balance.late_fee_total} টাকা"
+        ),
+        f"বকেয়া কিস্তি: {len(me.due_installments)}টি, মোট বকেয়া {due_total} টাকা",
+    ]
+    for group in me.groups:
+        lines.append(
+            f"সঞ্চয় গ্রুপ '{group.name}': প্রতি পর্বে {group.amount} টাকা, "
+            f"অবস্থা {group.status}, রাউন্ড {group.current_round}/{group.total_rounds}, "
+            f"এই রাউন্ডে জমা দিয়েছে: {'হ্যাঁ' if group.paid_this_round else 'না'}"
+        )
+    for win in me.winnings:
+        lines.append(
+            f"সঞ্চয়ে জিতেছে: '{win.group_name}' রাউন্ড {win.round_number} — "
+            f"{win.amount} টাকা"
+        )
+    knowledge = await knowledge_services.search_knowledge(
+        session, data.question
+    )
+    rules = [row["content"] for row in knowledge.get("results", [])]
+    if rules:
+        lines.append("সমিতির নিয়ম থেকে:")
+        lines.extend(rules)
+    context = "\n".join(lines)
+    reply = await generate_reply(
+        _AI_SYSTEM_PROMPT,
+        [
+            ChatMessage(
+                role="user",
+                content=(
+                    f"[সদস্যের তথ্য]\n{context}\n\n"
+                    f"[সদস্যের প্রশ্ন]\n{data.question}"
+                ),
+            )
+        ],
+    )
+    return PortalAiReply(reply=reply)

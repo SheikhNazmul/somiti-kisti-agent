@@ -5,6 +5,10 @@ from app.core.config import Settings, get_settings
 from app.db.session import SessionDep
 from app.modules.areas.controllers import areas_router
 from app.modules.chat.controllers import chat_router
+from app.modules.complaints.controllers import (
+    complaints_router,
+    portal_complaints_router,
+)
 from app.modules.collections.controllers import collections_router
 from app.modules.gata.controllers import gata_router
 from app.modules.installments.controllers import installments_router
@@ -46,6 +50,8 @@ api_router.include_router(collections_router)
 api_router.include_router(areas_router)
 api_router.include_router(members_router)
 api_router.include_router(portal_router)
+api_router.include_router(portal_complaints_router)
+api_router.include_router(complaints_router)
 api_router.include_router(loans_router)
 api_router.include_router(installments_router)
 api_router.include_router(gata_router)

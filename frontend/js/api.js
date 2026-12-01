@@ -273,6 +273,16 @@ export const api = {
     }),
     me: () => request('/portal/me', { memberAuth: true, retries: 3 }),
     changePassword: (data) => request('/portal/change-password', { method: 'POST', json: data, memberAuth: true }),
+    createComplaint: (data) => request('/portal/complaints', { method: 'POST', json: data, memberAuth: true }),
+    myComplaints: () => request('/portal/complaints', { memberAuth: true, retries: 3 }),
+    aiSuggestion: (question) => request('/portal/ai-suggestion', { method: 'POST', json: { question }, memberAuth: true, timeout: 120000 }),
+  },
+
+  complaints: {
+    // Staff side of the member complaints: office staff read the list
+    // and mark a complaint resolved once they have acted on it.
+    list: () => request('/complaints', { retries: 3 }),
+    resolve: (id) => request(`/complaints/${id}/resolve`, { method: 'POST' }),
   },
 
   chat: (messages) => request('/chat', { method: 'POST', json: { messages }, timeout: 120000 }),
