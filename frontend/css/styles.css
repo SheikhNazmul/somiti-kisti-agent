@@ -670,3 +670,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: 14px; backgroun
   body { background: #fff !important; }
   .card { box-shadow: none !important; break-inside: avoid; }
 }
+
+/* ===== Round 12: member portal ===== */
+.member-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; max-width: 980px; margin: 0 auto; padding: 16px 20px 0; }

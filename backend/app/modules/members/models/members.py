@@ -52,3 +52,9 @@ class Member(Base, TimeStampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
+    # Member portal login: the member sets this himself the first time,
+    # proving who he is with his phone number + NID last 4. Null means
+    # he has not set a portal password yet.
+    password_hash: Mapped[str | None] = mapped_column(
+        String(255), nullable=True
+    )

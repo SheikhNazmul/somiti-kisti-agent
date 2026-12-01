@@ -1,15 +1,15 @@
 // Entry point: session bootstrap, app shell and hash router.
-import { onUnauthorized, tokenStore } from './api.js';
+import { onUnauthorized, onMemberUnauthorized, tokenStore, memberTokenStore } from './api.js';
 import { session, can } from './session.js';
 import { invalidate } from './data.js';
 import { esc, icon, initials, label, errorText } from './ui.js';
 import { renderLogin } from './views/login.js';
+import { renderMemberLogin } from './views/member-login.js';
+import { renderMyPassbook } from './views/my-passbook.js';
 import { renderLanding } from './views/landing.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderMembers } from './views/members.js';
 import { renderMemberDetail } from './views/member-detail.js';
-import { renderPassbook } from './views/passbook.js';
-import { renderReports } from './views/reports.js';
 import { renderLoans } from './views/loans.js';
 import { renderGata, renderGataDetail } from './views/gata.js';
 import { renderChat } from './views/chat.js';
@@ -24,7 +24,6 @@ const NAV = [
   { hash: '#/loans', text: 'ঋণ ও বকেয়া', short: 'কিস্তি', ic: 'wallet' },
   { hash: '#/gata', text: 'Islamic ঘূর্ণায়মান সঞ্চয়', short: 'সঞ্চয়', ic: 'circle' },
   { hash: '#/chat', text: 'AI সহকারী', short: 'AI', ic: 'chat' },
-  { hash: '#/reports', text: 'রিপোর্ট', short: 'রিপোর্ট', ic: 'book' },
   { hash: '#/users', text: 'ব্যবহারকারী', short: 'ইউজার', ic: 'userPlus', adminOnly: true },
   { hash: '#/settings', text: 'নিয়ম সেটিংস', short: 'নিয়ম', ic: 'sliders', adminOnly: true },
 ];
@@ -33,8 +32,6 @@ const ROUTES = [
   { re: /^#\/dashboard$/, view: renderDashboard },
   { re: /^#\/members$/, view: renderMembers },
   { re: /^#\/members\/(\d+)$/, view: renderMemberDetail },
-  { re: /^#\/members\/(\d+)\/passbook$/, view: renderPassbook },
-  { re: /^#\/reports$/, view: renderReports },
   { re: /^#\/loans$/, view: renderLoans },
   { re: /^#\/gata$/, view: renderGata },
   { re: /^#\/gata\/(\d+)$/, view: renderGataDetail },
@@ -114,6 +111,24 @@ async function route() {
 
   if (!tokenStore.get()) {
     shellMounted = false;
+    // Member portal: a member token opens only his own passbook.
+    if (memberTokenStore.get()) {
+      if (hash !== '#/my') history.replaceState(null, '', '#/my');
+      renderMyPassbook(app, {
+        onLogout: () => {
+          memberTokenStore.clear();
+          location.hash = '#/member-login';
+        },
+      });
+      return;
+    }
+    if (hash === '#/member-login' || hash === '#/my') {
+      if (hash === '#/my') history.replaceState(null, '', '#/member-login');
+      renderMemberLogin(app, {
+        onLoggedIn: () => { location.hash = '#/my'; },
+      });
+      return;
+    }
     if (hash === '' || hash === '#' || hash === '#/') {
       renderLanding(app);
       return;
@@ -169,6 +184,12 @@ async function route() {
     view.innerHTML = `<div class="error-box">${esc(errorText(err))}</div>`;
   }
 }
+
+onMemberUnauthorized(() => {
+  memberTokenStore.clear();
+  if (location.hash !== '#/member-login') location.hash = '#/member-login';
+  else route();
+});
 
 onUnauthorized(() => {
   const h = location.hash;

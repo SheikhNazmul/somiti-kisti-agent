@@ -38,6 +38,30 @@ export function onUnauthorized(fn) {
   unauthorizedHandler = fn;
 }
 
+const MEMBER_TOKEN_KEY = 'isc_member_token';
+let memoryMemberToken = null;
+let memberUnauthorizedHandler = () => {};
+
+/** Member-portal token: kept apart from the staff token so the two
+ * kinds of login never mix on the same browser. */
+export const memberTokenStore = {
+  get() {
+    try { return localStorage.getItem(MEMBER_TOKEN_KEY) || memoryMemberToken; } catch { return memoryMemberToken; }
+  },
+  set(value) {
+    memoryMemberToken = value;
+    try { localStorage.setItem(MEMBER_TOKEN_KEY, value); } catch { /* private mode */ }
+  },
+  clear() {
+    memoryMemberToken = null;
+    try { localStorage.removeItem(MEMBER_TOKEN_KEY); } catch { /* ignore */ }
+  },
+};
+
+export function onMemberUnauthorized(fn) {
+  memberUnauthorizedHandler = fn;
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -55,6 +79,7 @@ export async function request(path, opts = {}) {
     timeout = 45000,
     retries = method === 'GET' ? 2 : 0,
     auth = true,
+    memberAuth = false,
     redirectOn401 = true,
   } = opts;
 
@@ -77,7 +102,7 @@ export async function request(path, opts = {}) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(json);
   }
-  const token = auth ? tokenStore.get() : null;
+  const token = auth ? (memberAuth ? memberTokenStore.get() : tokenStore.get()) : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let attempt = 0;
@@ -110,8 +135,13 @@ export async function request(path, opts = {}) {
     }
 
     if (res.status === 401 && auth && redirectOn401) {
-      tokenStore.clear();
-      unauthorizedHandler();
+      if (memberAuth) {
+        memberTokenStore.clear();
+        memberUnauthorizedHandler();
+      } else {
+        tokenStore.clear();
+        unauthorizedHandler();
+      }
       throw new ApiError(401, (data && data.message) || 'unauthorized', data);
     }
     if (!res.ok) {
@@ -229,6 +259,20 @@ export const api = {
     payout: (id, payment = {}) => request(`/gata/groups/${id}/payout`, { method: 'POST', json: payment, timeout: 45000 }),
     payouts: (id) => request(`/gata/groups/${id}/payouts`),
     status: (id) => request(`/gata/groups/${id}/status`),
+  },
+
+  portal: {
+    // Member self-service: first-time password setup (phone + NID),
+    // login with phone + password, and the member's own passbook data.
+    setPassword: (data) => request('/portal/set-password', { method: 'POST', json: data, auth: false, timeout: 90000 }),
+    login: (phone, password) => request('/portal/login', {
+      method: 'POST',
+      json: { phone, password },
+      auth: false,
+      timeout: 90000,
+    }),
+    me: () => request('/portal/me', { memberAuth: true, retries: 3 }),
+    changePassword: (data) => request('/portal/change-password', { method: 'POST', json: data, memberAuth: true }),
   },
 
   chat: (messages) => request('/chat', { method: 'POST', json: { messages }, timeout: 120000 }),
