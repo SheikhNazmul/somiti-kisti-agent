@@ -319,6 +319,49 @@ async def test_portal_and_staff_tokens_are_separate(client, admin_token):
 # --- token revocation (issue 12) ---------------------------------------
 
 
+async def test_mcp_tool_blocked_without_a_user(client):
+    from app.mcp.dependencies import run_tool
+
+    result = await run_tool("find_member", {"search": "anyone"})
+    assert result == {"error": "Not authenticated"}
+
+
+async def test_mcp_tool_scoped_to_the_callers_areas(
+    client, owner_token, admin_token
+):
+    import uuid
+
+    from app.mcp.dependencies import current_mcp_user_id, run_tool
+
+    areas = await _area_ids(client, admin_token)
+    mine, other = areas[0], areas[1]
+    member = await make_member(client, admin_token, other)
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('mcpcol')}@example.com",
+            "password": "password123",
+            "full_name": "MCP Collector",
+            "role": "collector",
+            "area_ids": [mine],
+        },
+    )
+    assert response.status_code == 201, response.text
+    token = await login(client, response.json()["email"], "password123")
+    me = await client.get("/auth/me", headers=auth(token))
+    reset = current_mcp_user_id.set(uuid.UUID(me.json()["id"]))
+    try:
+        result = await run_tool(
+            "find_member", {"search": member["full_name"]}
+        )
+    finally:
+        current_mcp_user_id.reset(reset)
+    assert all(
+        row["id"] != member["id"] for row in result.get("members", [])
+    )
+
+
 async def test_password_reset_kills_old_tokens(client, owner_token):
     created = await client.post(
         "/users",

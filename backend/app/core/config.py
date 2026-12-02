@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # only so a fresh local clone can sign in once.
     OWNER_EMAIL: str = "sheikhnazmulislamnir@gmail.com"
     OWNER_PASSWORD: SecretStr
+    # MCP over stdio has no login token, so its tools stay closed
+    # unless this names the local user they may act as.
+    MCP_STDIO_USER_EMAIL: str = ""
 
     @field_validator("JWT_SECRET")
     @classmethod

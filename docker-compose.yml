@@ -22,7 +22,7 @@ services:
       embeddings:
         condition: service_started
     command: >
-       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+       uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips="*"
 
   db:
     image: pgvector/pgvector:pg17
