@@ -75,9 +75,12 @@ async def seed_users(session, include_demo: bool = True) -> list[User]:
     if owner is None:
         owner = User(
             email=owner_email,
-            password_hash=hash_password(settings.OWNER_PASSWORD.get_secret_value()),
+            password_hash=hash_password(
+                settings.OWNER_PASSWORD.get_secret_value()
+            ),
             full_name="Sheikh Nazmul Islam",
             role=UserRole.admin,
+            is_owner=True,
         )
         session.add(owner)
         await session.flush()
@@ -89,6 +92,7 @@ async def seed_users(session, include_demo: bool = True) -> list[User]:
         owner.email = owner_email
         owner.role = UserRole.admin
         owner.is_active = True
+        owner.is_owner = True
     users.append(owner)
     return users
 
