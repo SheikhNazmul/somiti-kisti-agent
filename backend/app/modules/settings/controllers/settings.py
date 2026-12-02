@@ -1,5 +1,6 @@
 from fastapi import APIRouter, status
 
+from app.modules.audit import services as audit_services
 from app.modules.settings import services
 from app.modules.settings.dependencies import AdminUser, SessionDep
 from app.modules.settings.models import RuleNote, SomitiSettings
@@ -27,7 +28,16 @@ async def read_settings(
 async def update_settings(
     data: SettingsUpdate, session: SessionDep, admin: AdminUser
 ) -> SomitiSettings:
-    return await services.update_settings(session, data)
+    result = await services.update_settings(session, data)
+    await audit_services.record(
+        session,
+        admin,
+        "settings.update",
+        "settings",
+        1,
+        {"fields": sorted(data.model_fields_set)},
+    )
+    return result
 
 
 @settings_router.get("/notes", response_model=list[RuleNoteOut])

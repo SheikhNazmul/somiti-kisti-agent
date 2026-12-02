@@ -290,6 +290,10 @@ export const api = {
     sendDue: () => request('/reminders/due', { method: 'POST', timeout: 120000 }),
   },
 
+  audit: {
+    list: (limit = 200) => request(`/audit-logs?limit=${limit}`, { retries: 3 }),
+  },
+
   complaints: {
     // Staff side of the member complaints: office staff read the list
     // and mark a complaint resolved once they have acted on it.

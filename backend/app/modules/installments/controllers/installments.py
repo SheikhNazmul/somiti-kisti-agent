@@ -2,6 +2,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
+from app.modules.audit import services as audit_services
 from app.modules.installments import services
 from app.modules.installments.models import Installment
 from app.modules.installments.schemas import InstallmentOut, InstallmentPay
@@ -54,7 +55,7 @@ async def pay_installment(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> Installment:
-    return await services.pay_installment(
+    result = await services.pay_installment(
         session,
         installment_id,
         data.amount,
@@ -63,3 +64,18 @@ async def pay_installment(
         transaction_id=data.transaction_id,
         sender_number=data.sender_number,
     )
+    await audit_services.record(
+        session,
+        current_user,
+        "installment.pay",
+        "installment",
+        installment_id,
+        {
+            "amount": str(data.amount),
+            "payment_method": str(
+                getattr(data.payment_method, "value", data.payment_method)
+            ),
+            "loan_id": result.loan_id,
+        },
+    )
+    return result
