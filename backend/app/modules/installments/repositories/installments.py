@@ -67,6 +67,68 @@ async def count_unpaid_for_loan(session: AsyncSession, loan_id: int) -> int:
     return len(result.all())
 
 
+async def list_installments_for_loan(
+    session: AsyncSession, loan_id: int
+) -> list[Installment]:
+    result = await session.scalars(
+        select(Installment)
+        .where(Installment.loan_id == loan_id)
+        .order_by(Installment.number)
+    )
+    return list(result.all())
+
+
+async def fee_outstanding_for_loan(
+    session: AsyncSession, loan_id: int
+) -> Decimal:
+    total = await session.scalar(
+        select(
+            func.coalesce(
+                func.sum(
+                    Installment.late_fee_charged - Installment.late_fee_paid
+                ),
+                0,
+            )
+        ).where(
+            Installment.loan_id == loan_id,
+            Installment.late_fee_charged.is_not(None),
+        )
+    )
+    return Decimal(total)
+
+
+async def fee_outstanding_for_member(
+    session: AsyncSession, member_id: int
+) -> Decimal:
+    total = await session.scalar(
+        select(
+            func.coalesce(
+                func.sum(
+                    Installment.late_fee_charged - Installment.late_fee_paid
+                ),
+                0,
+            )
+        )
+        .join(Loan, Installment.loan_id == Loan.id)
+        .where(
+            Loan.member_id == member_id,
+            Installment.late_fee_charged.is_not(None),
+        )
+    )
+    return Decimal(total)
+
+
+async def count_payments_for_loan(
+    session: AsyncSession, loan_id: int
+) -> int:
+    total = await session.scalar(
+        select(func.count(InstallmentPayment.id))
+        .join(Installment, InstallmentPayment.installment_id == Installment.id)
+        .where(Installment.loan_id == loan_id)
+    )
+    return int(total or 0)
+
+
 async def sum_collected_between(
     session: AsyncSession, start: date, end: date
 ) -> tuple[Decimal, int]:

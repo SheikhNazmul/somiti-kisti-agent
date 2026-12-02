@@ -6,7 +6,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.gata.models import GataGroup, GataGroupStatus, GataMember
 from app.modules.installments.models import Installment
-from app.modules.loans.models import Loan, LoanStatus
+from app.modules.loans.models import Loan
+from app.modules.complaints.models import Complaint
+from app.modules.gata.models import GataPayment
+from app.modules.reminders.models import SmsLog
 from app.modules.members.models import AccountType, Member, MemberStatus
 
 
@@ -148,3 +151,22 @@ async def unpaid_installments_for_member(
             )
         )
     )
+
+
+async def count_member_history(
+    session: AsyncSession, member_id: int
+) -> dict[str, int]:
+    """How many records would be lost if this member were deleted:
+    loans, circle payments, complaints and SMS logs."""
+    async def _count(model, column) -> int:
+        total = await session.scalar(
+            select(func.count(model.id)).where(column == member_id)
+        )
+        return int(total or 0)
+
+    return {
+        "loans": await _count(Loan, Loan.member_id),
+        "gata_payments": await _count(GataPayment, GataPayment.member_id),
+        "complaints": await _count(Complaint, Complaint.member_id),
+        "sms_logs": await _count(SmsLog, SmsLog.member_id),
+    }

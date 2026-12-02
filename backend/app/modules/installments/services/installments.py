@@ -45,10 +45,41 @@ async def list_due(
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
     for row in rows:
-        row.late_fee = settings_services.compute_late_fee(
-            settings, row.amount_due, row.amount_paid, row.due_date, today
+        row.late_fee = await assess_late_fee(
+            session, row, settings=settings, today=today
         )
     return rows
+
+
+async def assess_late_fee(
+    session: AsyncSession,
+    installment: Installment,
+    settings=None,
+    today: date | None = None,
+) -> Decimal:
+    """Freeze the installment's late fee the first time it falls
+    due, and return the part of the fee still unpaid.
+
+    The fee is assessed once — when the settings rule first produces
+    one, or when the installment's principal is settled (assessed as
+    zero, so a settled installment is never charged afterwards) —
+    and never changes afterwards, even if the settings change.
+    """
+    if installment.late_fee_charged is None:
+        if settings is None:
+            settings = await settings_services.get_settings(session)
+        fee = settings_services.compute_late_fee(
+            settings,
+            installment.amount_due,
+            installment.amount_paid,
+            installment.due_date,
+            today or today_dhaka(),
+        )
+        if fee > 0 or installment.amount_paid >= installment.amount_due:
+            installment.late_fee_charged = fee
+            await session.flush()
+    charged = installment.late_fee_charged or Decimal("0")
+    return charged - (installment.late_fee_paid or Decimal("0"))
 
 
 async def pay_installment(
@@ -75,9 +106,16 @@ async def pay_installment(
         current_user, member.area_id
     ):
         raise ForbiddenError("You do not cover this member's area")
-    remaining = installment.amount_due - installment.amount_paid
-    if amount > remaining:
+    fee_outstanding = await assess_late_fee(session, installment)
+    principal_remaining = installment.amount_due - installment.amount_paid
+    if amount > principal_remaining + fee_outstanding:
         raise ConflictError("Payment is more than the amount due")
+    # The fee is collected first; only the rest pays the installment.
+    fee_part = min(amount, fee_outstanding)
+    installment.late_fee_paid = (
+        installment.late_fee_paid or Decimal("0")
+    ) + fee_part
+    principal_part = amount - fee_part
     await repositories.add_payment(
         session,
         InstallmentPayment(
@@ -90,7 +128,7 @@ async def pay_installment(
             sender_number=sender_number,
         ),
     )
-    installment.amount_paid += amount
+    installment.amount_paid += principal_part
     installment.collected_by = current_user.id
     installment.payment_method = payment_method
     installment.transaction_id = transaction_id
@@ -101,7 +139,10 @@ async def pay_installment(
     unpaid = await repositories.count_unpaid_for_loan(
         session, installment.loan_id
     )
-    if unpaid == 0:
+    fees_left = await repositories.fee_outstanding_for_loan(
+        session, installment.loan_id
+    )
+    if unpaid == 0 and fees_left == 0:
         if loan is not None and loan.status == LoanStatus.active:
             loan.status = LoanStatus.closed
             await session.flush()

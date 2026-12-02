@@ -7,6 +7,8 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.modules.areas import repositories as area_repositories
 from app.modules.members import repositories
 from app.modules.members.models import AccountType, Member, MemberStatus
+from app.modules.installments import repositories as installment_repositories
+from app.modules.installments import services as installment_services
 from app.modules.settings import services as settings_services
 from app.modules.users.dependencies import user_can_access_area
 from app.modules.users.models import User, UserRole
@@ -147,6 +149,15 @@ async def update_member(
 
 async def delete_member(session: AsyncSession, member_id: int) -> None:
     member = await get_member(session, member_id)
+    # Deleting a member cascades to their loans, payments, circle
+    # history, complaints and SMS logs. A member with any history is
+    # kept — reject the proposal or leave the record — never erased.
+    history = await repositories.count_member_history(session, member.id)
+    if any(history.values()):
+        raise ConflictError(
+            "This member has loans, payments or messages and "
+            "cannot be deleted"
+        )
     await repositories.delete_member(session, member)
 
 
@@ -178,22 +189,21 @@ async def get_balance(
 ) -> MemberBalanceOut:
     await get_member(session, member_id, viewer=viewer)
     total, paid = await repositories.loan_balance(session, member_id)
+    # Assess any fee that has fallen due (it is stored from then
+    # on), then report what is still unpaid — a fee no longer
+    # vanishes when the installment itself gets paid.
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
-    late_fee_total = sum(
-        (
-            settings_services.compute_late_fee(
-                settings,
-                row.amount_due,
-                row.amount_paid,
-                row.due_date,
-                today,
-            )
-            for row in await repositories.unpaid_installments_for_member(
-                session, member_id
-            )
-        ),
-        Decimal("0"),
+    for row in await repositories.unpaid_installments_for_member(
+        session, member_id
+    ):
+        await installment_services.assess_late_fee(
+            session, row, settings=settings, today=today
+        )
+    late_fee_total = (
+        await installment_repositories.fee_outstanding_for_member(
+            session, member_id
+        )
     )
     return MemberBalanceOut(
         member_id=member_id,

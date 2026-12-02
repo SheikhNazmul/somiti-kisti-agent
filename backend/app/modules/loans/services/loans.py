@@ -5,6 +5,8 @@ from app.modules.loans import repositories
 from app.modules.loans.calculations import build_installments, loan_totals
 from app.modules.loans.models import Loan, LoanStatus
 from app.modules.loans.schemas import LoanCreate
+from app.modules.installments import repositories as installment_repositories
+from app.modules.installments import services as installment_services
 from app.modules.members import repositories as member_repositories
 from app.modules.members.models import AccountType, MemberStatus
 from app.modules.settings import services as settings_services
@@ -110,10 +112,43 @@ async def list_loans(
     )
 
 
+# Which status changes are allowed. A loan closes only when it is
+# fully settled; a closed loan never reopens (reopening one could
+# also give the member a second active loan).
+_ALLOWED_TRANSITIONS = {
+    LoanStatus.active: {LoanStatus.closed, LoanStatus.defaulted},
+    LoanStatus.defaulted: {LoanStatus.closed},
+    LoanStatus.closed: set(),
+}
+
+
 async def update_status(
     session: AsyncSession, loan_id: int, status: LoanStatus
 ) -> Loan:
     loan = await get_loan(session, loan_id)
+    if status == loan.status:
+        return loan
+    if status not in _ALLOWED_TRANSITIONS[loan.status]:
+        raise ConflictError(
+            f"A {loan.status.value} loan cannot become {status.value}"
+        )
+    if status == LoanStatus.closed:
+        rows = await installment_repositories.list_installments_for_loan(
+            session, loan.id
+        )
+        for row in rows:
+            await installment_services.assess_late_fee(session, row)
+        fees_left = await installment_repositories.fee_outstanding_for_loan(
+            session, loan.id
+        )
+        if (
+            any(row.amount_paid < row.amount_due for row in rows)
+            or fees_left > 0
+        ):
+            raise ConflictError(
+                "A loan can only be closed when every installment "
+                "and late fee is paid"
+            )
     loan.status = status
     await session.flush()
     await session.refresh(loan)
@@ -122,4 +157,16 @@ async def update_status(
 
 async def delete_loan(session: AsyncSession, loan_id: int) -> None:
     loan = await get_loan(session, loan_id)
+    # Deleting a loan cascades to its installments and their payment
+    # ledger, so a loan with any money taken is never deleted.
+    payments = await installment_repositories.count_payments_for_loan(
+        session, loan.id
+    )
+    rows = await installment_repositories.list_installments_for_loan(
+        session, loan.id
+    )
+    if payments > 0 or any(row.amount_paid > 0 for row in rows):
+        raise ConflictError(
+            "This loan has payments and cannot be deleted"
+        )
     await repositories.delete_loan(session, loan)
