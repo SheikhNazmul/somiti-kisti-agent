@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # and change it after the first login. The default below exists
     # only so a fresh local clone can sign in once.
     OWNER_EMAIL: str = "sheikhnazmulislamnir@gmail.com"
-    OWNER_PASSWORD: str = "owner12345"
+    OWNER_PASSWORD: SecretStr
 
     @field_validator("JWT_SECRET")
     @classmethod
