@@ -35,7 +35,7 @@ async def send_due_reminders(
             "SMS_SENDER_ID first."
         )
     due = await installment_services.list_due(
-        session, on_date=today_dhaka()
+        session, on_date=today_dhaka(), viewer=staff
     )
     by_member: dict[int, dict] = {}
     loans: dict[int, int] = {}

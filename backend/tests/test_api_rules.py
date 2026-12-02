@@ -286,6 +286,161 @@ async def test_gata_payout_blocked_until_everyone_paid(
     assert row["drawn_at"] is not None
 
 
+async def test_manager_cannot_run_gata_payout(client, admin_token):
+    members = [
+        await make_member(client, admin_token, 1, account_type="gata")
+        for _ in range(2)
+    ]
+    group = await client.post(
+        "/gata/groups",
+        headers=auth(admin_token),
+        json={
+            "name": unique("Circle"),
+            "amount": 1000,
+            "frequency": "weekly",
+            "total_slots": 2,
+            "start_date": "2026-11-02",
+        },
+    )
+    assert group.status_code == 201, group.text
+    gid = group.json()["id"]
+    for member in members:
+        added = await client.post(
+            f"/gata/groups/{gid}/members",
+            headers=auth(admin_token),
+            json={"member_id": member["id"]},
+        )
+        assert added.status_code in (200, 201), added.text
+    started = await client.post(
+        f"/gata/groups/{gid}/start", headers=auth(admin_token)
+    )
+    assert started.status_code == 200, started.text
+    for member in members:
+        paid = await client.post(
+            f"/gata/groups/{gid}/payments",
+            headers=auth(admin_token),
+            json={"member_id": member["id"], "round_number": 1},
+        )
+        assert paid.status_code in (200, 201), paid.text
+    manager = await login(client, "supervisor@somiti.local", "supervisor123")
+    payout = await client.post(
+        f"/gata/groups/{gid}/payout",
+        headers=auth(manager),
+        json={"payment_method": "cash"},
+    )
+    assert payout.status_code == 403, payout.text
+    payout = await client.post(
+        f"/gata/groups/{gid}/payout",
+        headers=auth(admin_token),
+        json={"payment_method": "cash"},
+    )
+    assert payout.status_code == 200, payout.text
+
+
+async def test_manager_cannot_propose_member_outside_own_areas(
+    client, owner_token, admin_token
+):
+    from conftest import unique_phone
+
+    areas = await _area_ids(client, admin_token)
+    mine, other = areas[0], areas[1]
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('mgr')}@example.com",
+            "password": "password123",
+            "full_name": "One Area Manager",
+            "role": "manager",
+            "area_ids": [mine],
+        },
+    )
+    assert response.status_code == 201, response.text
+    token = await login(client, response.json()["email"], "password123")
+    body = {
+        "full_name": "Proposed Member",
+        "phone": unique_phone(),
+        "nid_last4": "4321",
+        "account_type": "both",
+        "joined_on": "2026-01-05",
+    }
+    outside = await client.post(
+        "/members", headers=auth(token), json={**body, "area_id": other}
+    )
+    assert outside.status_code == 403, outside.text
+    inside = await client.post(
+        "/members",
+        headers=auth(token),
+        json={**body, "phone": unique_phone(), "area_id": mine},
+    )
+    assert inside.status_code == 201, inside.text
+    assert inside.json()["status"] == "pending"
+
+
+async def test_reminders_only_cover_the_managers_areas(
+    client, owner_token, admin_token, monkeypatch
+):
+    from pydantic import SecretStr
+
+    from app.core.config import get_settings
+    import app.integrations.sms.client as sms_client
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "SMS_API_KEY", SecretStr("test-key"))
+    monkeypatch.setattr(settings, "SMS_SENDER_ID", "TEST")
+    sent_to: list[str] = []
+
+    async def fake_send(phone: str, message: str) -> str:
+        sent_to.append(phone)
+        return "ok"
+
+    monkeypatch.setattr(sms_client, "send_sms", fake_send)
+    areas = await _area_ids(client, admin_token)
+    # First find an area with no manager yet and put our manager there.
+    manager_token = None
+    mine = None
+    for candidate in areas:
+        response = await client.post(
+            "/users",
+            headers=auth(owner_token),
+            json={
+                "email": f"{unique('rmgr')}@example.com",
+                "password": "password123",
+                "full_name": "Reminder Manager",
+                "role": "manager",
+                "area_ids": [candidate],
+            },
+        )
+        if response.status_code == 201:
+            mine = candidate
+            manager_token = await login(
+                client, response.json()["email"], "password123"
+            )
+            break
+    assert mine is not None and manager_token is not None
+    other = next(area_id for area_id in areas if area_id != mine)
+    members = {}
+    for label, area_id in (("mine", mine), ("other", other)):
+        member = await make_member(client, admin_token, area_id)
+        loan = await client.post(
+            "/loans",
+            headers=auth(admin_token),
+            json={
+                "member_id": member["id"],
+                "principal": 2000,
+                "service_charge_pct": 10,
+                "num_installments": 2,
+                "start_date": "2026-09-01",
+            },
+        )
+        assert loan.status_code == 201, loan.text
+        members[label] = member
+    result = await client.post("/reminders/due", headers=auth(manager_token))
+    assert result.status_code == 200, result.text
+    assert members["mine"]["phone"] in sent_to
+    assert members["other"]["phone"] not in sent_to
+
+
 # --- portal separation ------------------------------------------------
 
 

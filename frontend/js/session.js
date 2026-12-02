@@ -41,7 +41,7 @@ export const can = {
   deleteLoans: is('admin'),                // DELETE /loans/{id}
   collect: is('admin', 'manager', 'collector'), // POST /installments/{id}/pay, gata payments
   manageGata: is('admin'),                 // create group, add member, start
-  payoutGata: is('admin', 'manager'),      // run the lottery payout and record it
+  payoutGata: is('admin'),      // run the lottery payout and record it
   chat: is('admin', 'manager', 'collector'),
   ingest: is('admin'),                     // POST /knowledge/ingest
   manageUsers: is('admin'),                // /users: create accounts, roles, password resets
