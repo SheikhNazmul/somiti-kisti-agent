@@ -1,0 +1,11 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/gemini/:path*",
+      "destination": "/api/gemini-handler?__path=:path*"
+    }
+  ],
+  "functions": {
+    "api/gemini-handler.js": { "regions": ["iad1"] }
+  }
+}
