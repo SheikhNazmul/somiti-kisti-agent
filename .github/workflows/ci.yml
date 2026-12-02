@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: somiti
+          POSTGRES_PASSWORD: somiti-ci
+          POSTGRES_DB: somiti
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U somiti -d somiti"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: somiti
+      DB_PASSWORD: somiti-ci
+      DB_NAME: somiti
+      JWT_SECRET: ci-only-secret-that-is-at-least-32-chars
+      LLM_API_KEY: not-used-in-tests
+      OWNER_PASSWORD: ci-owner-password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+      - run: psql postgresql://somiti:somiti-ci@localhost:5432/somiti -f scripts/init-db.sql
+      - run: uv run alembic upgrade head
+      - run: uv run pytest -q
