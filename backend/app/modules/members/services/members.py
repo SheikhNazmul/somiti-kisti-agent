@@ -7,7 +7,6 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.modules.areas import repositories as area_repositories
 from app.modules.members import repositories
 from app.modules.members.models import AccountType, Member, MemberStatus
-from app.modules.installments import repositories as installment_repositories
 from app.modules.installments import services as installment_services
 from app.modules.settings import services as settings_services
 from app.modules.users.dependencies import user_can_access_area
@@ -189,21 +188,19 @@ async def get_balance(
 ) -> MemberBalanceOut:
     await get_member(session, member_id, viewer=viewer)
     total, paid = await repositories.loan_balance(session, member_id)
-    # Assess any fee that has fallen due (it is stored from then
-    # on), then report what is still unpaid — a fee no longer
-    # vanishes when the installment itself gets paid.
+    # The member's unpaid late fees. A read, so nothing is stored:
+    # a stored fee counts as-is, an unassessed one is computed from
+    # the settings rule for display (it freezes when money moves).
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
-    for row in await repositories.unpaid_installments_for_member(
-        session, member_id
-    ):
-        await installment_services.assess_late_fee(
-            session, row, settings=settings, today=today
-        )
-    late_fee_total = (
-        await installment_repositories.fee_outstanding_for_member(
-            session, member_id
-        )
+    late_fee_total = sum(
+        (
+            installment_services.late_fee_outstanding(row, settings, today)
+            for row in await repositories.unpaid_installments_for_member(
+                session, member_id
+            )
+        ),
+        Decimal("0"),
     )
     return MemberBalanceOut(
         member_id=member_id,
