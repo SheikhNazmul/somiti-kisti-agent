@@ -45,25 +45,48 @@ async def list_due(
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
     for row in rows:
-        row.late_fee = await assess_late_fee(
-            session, row, settings=settings, today=today
-        )
+        # Reads never write: the fee is only shown here. It is
+        # stored (frozen) when money moves — a payment, or a loan
+        # being closed — never by a list, chat or MCP read.
+        row.late_fee = late_fee_outstanding(row, settings, today)
     return rows
 
 
-async def assess_late_fee(
+def late_fee_outstanding(
+    installment: Installment, settings, today: date
+) -> Decimal:
+    """The part of the installment's late fee still unpaid.
+
+    Pure: a stored (frozen) fee wins; an unassessed one is computed
+    from the settings rule for display only, and nothing is saved.
+    """
+    if installment.late_fee_charged is not None:
+        charged = installment.late_fee_charged
+    else:
+        charged = settings_services.compute_late_fee(
+            settings,
+            installment.amount_due,
+            installment.amount_paid,
+            installment.due_date,
+            today,
+        )
+    return charged - (installment.late_fee_paid or Decimal("0"))
+
+
+async def freeze_late_fee(
     session: AsyncSession,
     installment: Installment,
     settings=None,
     today: date | None = None,
 ) -> Decimal:
-    """Freeze the installment's late fee the first time it falls
-    due, and return the part of the fee still unpaid.
+    """Store the installment's late fee if it has not been assessed
+    yet, and return the part still unpaid.
 
-    The fee is assessed once — when the settings rule first produces
-    one, or when the installment's principal is settled (assessed as
-    zero, so a settled installment is never charged afterwards) —
-    and never changes afterwards, even if the settings change.
+    Called only when money moves (a payment) or a loan is closed:
+    the fee is assessed once — when the settings rule first produces
+    one, or as zero when the principal is settled, so a settled
+    installment is never charged afterwards — and never changes
+    afterwards, even if the settings change.
     """
     if installment.late_fee_charged is None:
         if settings is None:
@@ -78,8 +101,11 @@ async def assess_late_fee(
         if fee > 0 or installment.amount_paid >= installment.amount_due:
             installment.late_fee_charged = fee
             await session.flush()
-    charged = installment.late_fee_charged or Decimal("0")
-    return charged - (installment.late_fee_paid or Decimal("0"))
+    return late_fee_outstanding(
+        installment,
+        settings or await settings_services.get_settings(session),
+        today or today_dhaka(),
+    )
 
 
 async def pay_installment(
@@ -106,7 +132,7 @@ async def pay_installment(
         current_user, member.area_id
     ):
         raise ForbiddenError("You do not cover this member's area")
-    fee_outstanding = await assess_late_fee(session, installment)
+    fee_outstanding = await freeze_late_fee(session, installment)
     principal_remaining = installment.amount_due - installment.amount_paid
     if amount > principal_remaining + fee_outstanding:
         raise ConflictError("Payment is more than the amount due")

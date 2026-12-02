@@ -20,6 +20,12 @@ class NotFoundError(AppError):
     default_message = "Resource not found"
 
 
+class ValidationError(AppError):
+    status_code = 400
+    code = "validation_error"
+    default_message = "The request is not valid"
+
+
 class ConflictError(AppError):
     status_code = 409
     code = "conflict"

@@ -137,7 +137,7 @@ async def update_status(
             session, loan.id
         )
         for row in rows:
-            await installment_services.assess_late_fee(session, row)
+            await installment_services.freeze_late_fee(session, row)
         fees_left = await installment_repositories.fee_outstanding_for_loan(
             session, loan.id
         )

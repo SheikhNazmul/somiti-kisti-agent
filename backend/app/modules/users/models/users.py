@@ -60,6 +60,11 @@ class User(Base, TimeStampMixin):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )
+    # The one owner account (see the seed): its role can never be
+    # changed and it can never be deactivated through the API.
+    is_owner: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     token_version: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0
     )
