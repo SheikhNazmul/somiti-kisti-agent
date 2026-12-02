@@ -33,6 +33,14 @@ def seeded_db():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _clear_rate_limiters():
+    from app.core.rate_limit import clear_all_limiters
+
+    clear_all_limiters()
+    yield
+
+
 @pytest.fixture()
 async def client():
     transport = httpx.ASGITransport(app=app)
