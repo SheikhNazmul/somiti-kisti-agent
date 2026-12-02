@@ -46,7 +46,12 @@ async def generate_reply(
     """
     settings = get_settings()
     key_value = settings.LLM_API_KEY_VALUE
-    client = genai.Client(**{"api_key": key_value})
+    client_kwargs: dict[str, Any] = {"api_key": key_value}
+    if settings.GEMINI_BASE_URL:
+        client_kwargs["http_options"] = types.HttpOptions(
+            base_url=settings.GEMINI_BASE_URL
+        )
+    client = genai.Client(**client_kwargs)
     contents = [
         types.Content(
             role=_ROLE_MAP[message.role],
