@@ -21,8 +21,11 @@ class InstallmentOut(BaseModel):
     payment_method: PaymentMethod
     transaction_id: str | None
     sender_number: str | None
-    # Computed from the settings page's late-fee rule; not stored.
+    # The fee is assessed once and stored; late_fee is the part of
+    # it still unpaid (charged minus paid).
     late_fee: Decimal = Decimal("0")
+    late_fee_charged: Decimal | None = None
+    late_fee_paid: Decimal = Decimal("0")
 
 
 class InstallmentPay(BaseModel):

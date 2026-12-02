@@ -56,6 +56,16 @@ class Installment(Base, TimeStampMixin):
     amount_paid: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0")
     )
+    # The late fee is assessed once, when it first falls due, and
+    # then frozen in late_fee_charged (NULL = not assessed yet);
+    # late_fee_paid tracks how much of it the member has paid. The
+    # fee is collected before the installment itself.
+    late_fee_charged: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
+    late_fee_paid: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0"), server_default="0"
+    )
     paid_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     collected_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
