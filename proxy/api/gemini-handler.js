@@ -7,8 +7,10 @@
 // vercel.json).
 //
 // It is not an open proxy:
-// - when PROXY_TOKEN is set on Vercel, callers must send it in the
-//   x-proxy-token header or they get 401;
+// - PROXY_TOKEN must be set on Vercel: without it the function
+//   refuses every request with 500 (never an open proxy), and with
+//   it, callers must send it in the x-proxy-token header or they
+//   get 401;
 // - only Gemini content calls are allowed through (generateContent,
 //   embedContent, batchEmbedContents) — everything else is a 404;
 // - no API key lives here: callers send their own key in the
@@ -21,7 +23,14 @@ const FORWARD_HEADERS = ["content-type", "x-goog-api-key", "x-goog-api-client"];
 export default async function handler(req, res) {
   try {
     const token = process.env.PROXY_TOKEN;
-    if (token && req.headers["x-proxy-token"] !== token) {
+    if (!token) {
+      console.error("PROXY_TOKEN is not set; refusing to proxy");
+      res.statusCode = 500;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ error: "proxy_not_configured" }));
+      return;
+    }
+    if (req.headers["x-proxy-token"] !== token) {
       res.statusCode = 401;
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ error: "unauthorized" }));

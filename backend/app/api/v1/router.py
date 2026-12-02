@@ -29,20 +29,16 @@ async def health(settings: Settings = Depends(get_settings)) -> dict[str, str]:
 
 
 @api_router.get("/health/db")
-async def health_db(session: SessionDep) -> dict[str, str]:
-    result = await session.execute(text("SELECT version();"))
-    version = result.scalar_one()
-
+async def health_db(session: SessionDep) -> dict:
+    # Report only that the database answers and pgvector is there;
+    # the server version string is not public information.
+    await session.execute(text("SELECT 1;"))
     ext = await session.execute(
         text("SELECT extname FROM pg_extension WHERE extname = 'vector';")
     )
     has_vector = ext.scalar_one_or_none() is not None
 
-    return {
-        "database": "connected",
-        "version": version,
-        "has_vector": "yes" if has_vector else "no",
-    }
+    return {"database": "ok", "vector": has_vector}
 
 
 api_router.include_router(auth_router)

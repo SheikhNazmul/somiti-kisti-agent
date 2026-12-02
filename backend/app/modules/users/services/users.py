@@ -244,6 +244,21 @@ async def update_user(
     user.manager_id = new_manager_id
     return await repositories.update_user(session, user)
 
+async def change_password(
+    session: AsyncSession,
+    user: User,
+    old_password: str,
+    new_password: str,
+) -> None:
+    """A staff member changes their own password: the old one must
+    match, and every existing token dies with the change."""
+    if not verify_password(old_password, user.password_hash):
+        raise UnauthorizedError("The current password is wrong")
+    user.password_hash = hash_password(new_password)
+    user.token_version += 1
+    await repositories.update_user(session, user)
+
+
 async def reset_password(
     session: AsyncSession,
     actor: User,

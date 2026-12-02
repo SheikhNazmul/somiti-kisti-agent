@@ -48,5 +48,10 @@ class UserUpdate(BaseModel):
     manager_id: uuid.UUID | None = None
 
 
+class ChangePasswordIn(BaseModel):
+    old_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
 class PasswordReset(BaseModel):
     new_password: str = Field(min_length=8)
