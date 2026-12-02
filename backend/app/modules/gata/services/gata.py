@@ -194,12 +194,15 @@ async def payout(
     paid_ids = {p.member_id for p in payments}
     unpaid = [m for m in members if m.member_id not in paid_ids]
     if unpaid:
-        names = []
-        for gata_member in unpaid:
-            member = await member_repositories.get_member_by_id(
-                session, gata_member.member_id
-            )
-            names.append(member.full_name if member else str(gata_member.member_id))
+        unpaid_by_id = await member_repositories.get_members_by_ids(
+            session, [m.member_id for m in unpaid]
+        )
+        names = [
+            unpaid_by_id[m.member_id].full_name
+            if m.member_id in unpaid_by_id
+            else str(m.member_id)
+            for m in unpaid
+        ]
         raise ConflictError(
             f"Cannot pay out round {round_now}: "
             f"these members have not paid: {', '.join(names)}"
@@ -337,13 +340,14 @@ async def get_status(
     )
     paid_ids = {p.member_id for p in payments}
     unpaid = [m for m in members if m.member_id not in paid_ids]
-    unpaid_names = []
-    for gata_member in unpaid:
-        member = await member_repositories.get_member_by_id(
-            session, gata_member.member_id
-        )
-        if member is not None:
-            unpaid_names.append(member.full_name)
+    unpaid_by_id = await member_repositories.get_members_by_ids(
+        session, [m.member_id for m in unpaid]
+    )
+    unpaid_names = [
+        unpaid_by_id[m.member_id].full_name
+        for m in unpaid
+        if m.member_id in unpaid_by_id
+    ]
     return GataStatusOut(
         group_id=group.id,
         status=group.status,

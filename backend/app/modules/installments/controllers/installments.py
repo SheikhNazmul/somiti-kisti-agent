@@ -4,11 +4,8 @@ from fastapi import APIRouter, Query
 
 from app.modules.installments import services
 from app.modules.installments.models import Installment
-from app.modules.installments.schemas import (
-    InstallmentOut,
-    InstallmentPay,
-    MemberPaymentOut,
-)
+from app.modules.installments.schemas import InstallmentOut, InstallmentPay
+from app.modules.portal.schemas import PortalPaymentOut
 from app.modules.installments.dependencies import SessionDep, CurrentUser
 
 installments_router = APIRouter(prefix="/installments", tags=["installments"])
@@ -34,7 +31,7 @@ async def list_due(
 
 
 @installments_router.get(
-    "/payments/member/{member_id}", response_model=list[MemberPaymentOut]
+    "/payments/member/{member_id}", response_model=list[PortalPaymentOut]
 )
 async def list_member_payments(
     member_id: int,

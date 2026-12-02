@@ -40,15 +40,3 @@ class InstallmentPay(BaseModel):
                 "A transaction ID is required for bKash/Nagad payments"
             )
         return self
-
-
-class MemberPaymentOut(BaseModel):
-    """One row of a member's payment ledger (the passbook history)."""
-
-    installment_number: int
-    amount: Decimal
-    paid_on: date
-    payment_method: PaymentMethod
-    transaction_id: str | None = None
-    sender_number: str | None = None
-    collected_by_name: str | None = None

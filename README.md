@@ -100,6 +100,16 @@ Fill in `.env`: a database password, a `JWT_SECRET` of at least 32
 characters, and `LLM_API_KEY` (a Google Gemini API key, used for the chat;
 embeddings run locally, see below). Then:
 
+> **Gemini from a blocked location:** Google rejects Gemini calls from
+> some host locations ("User location is not supported"). If that
+> happens, deploy the small proxy in `proxy/` (a Vercel function in a
+> supported region) and set `GEMINI_BASE_URL` to its address, for
+> example `https://<your-proxy>.vercel.app/api/gemini`. Set
+> `GEMINI_PROXY_TOKEN` to the same value as the proxy's `PROXY_TOKEN`
+> environment variable — the app sends it in an `x-proxy-token`
+> header and the proxy rejects requests without it. Leave both empty
+> to call Google directly.
+
 ```bash
 docker compose up --build -d
 docker compose exec backend alembic upgrade head

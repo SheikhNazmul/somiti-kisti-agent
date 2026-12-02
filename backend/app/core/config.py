@@ -24,6 +24,14 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini"
     LLM_API_KEY: SecretStr
     LLM_MODEL: str = "gemini-3.5-flash-lite"
+    # Optional base URL for Gemini API calls (chat + embeddings). Set
+    # it when the host's own location is rejected by Google ("User
+    # location is not supported") and the calls go through a proxy in
+    # a supported region instead. Empty means call Google directly.
+    GEMINI_BASE_URL: str = ""
+    # Shared secret the Gemini proxy (see proxy/) expects in the
+    # x-proxy-token header. Only used together with GEMINI_BASE_URL.
+    GEMINI_PROXY_TOKEN: SecretStr = SecretStr("")
 
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 768
