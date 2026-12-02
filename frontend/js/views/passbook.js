@@ -46,7 +46,7 @@ export async function renderPassbook(view, params, isCurrent) {
       <dl class="kv" style="margin-top:6px">
         <dt>নাম</dt><dd><b>${esc(member.full_name)}</b></dd>
         <dt>ফোন</dt><dd>${esc(member.phone)}</dd>
-        <dt>NID (শেষ ৪)</dt><dd>${esc(member.nid_last4)}</dd>
+        ${member.nid_last4 ? `<dt>NID (শেষ ৪)</dt><dd>${esc(member.nid_last4)}</dd>` : ''}
         <dt>এলাকা</dt><dd>${esc(area ? area.name : `#${member.area_id}`)}${area ? ` · আদায়ের দিন: ${esc(label('day', area.collection_day))}` : ''}</dd>
         <dt>ধরন</dt><dd>${accountBadge(member.account_type)}</dd>
         <dt>যোগদান</dt><dd>${esc(fmtDate(member.joined_on))}</dd>

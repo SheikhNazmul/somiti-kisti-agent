@@ -362,6 +362,36 @@ async def test_mcp_tool_scoped_to_the_callers_areas(
     )
 
 
+async def test_nid_last4_only_admins_see_it(client, owner_token, admin_token):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    as_admin = await client.get(
+        f"/members/{member['id']}", headers=auth(admin_token)
+    )
+    assert as_admin.status_code == 200
+    assert as_admin.json()["nid_last4"] == member["nid_last4"]
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('nidcol')}@example.com",
+            "password": "password123",
+            "full_name": "NID Check Collector",
+            "role": "collector",
+            "area_ids": [areas[0]],
+        },
+    )
+    assert response.status_code == 201, response.text
+    token = await login(client, response.json()["email"], "password123")
+    as_collector = await client.get(
+        f"/members/{member['id']}", headers=auth(token)
+    )
+    assert as_collector.status_code == 200
+    assert "nid_last4" not in as_collector.json()
+    listing = await client.get("/members", headers=auth(token))
+    assert all("nid_last4" not in row for row in listing.json())
+
+
 async def test_password_reset_kills_old_tokens(client, owner_token):
     created = await client.post(
         "/users",

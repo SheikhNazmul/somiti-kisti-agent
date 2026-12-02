@@ -4,11 +4,13 @@ from app.modules.members import services
 from app.modules.members.models import AccountType, Member, MemberStatus
 from app.modules.members.schemas import (
     AccountTypeUpdate,
+    MemberAdminOut,
     MemberBalanceOut,
     MemberCreate,
     MemberOut,
     MemberUpdate,
 )
+from app.modules.users.models import User, UserRole
 from app.modules.members.dependencies import (
     AdminOrManagerUser,
     AdminUser,
@@ -19,18 +21,23 @@ from app.modules.members.dependencies import (
 members_router = APIRouter(prefix="/members", tags=["members"])
 
 
-@members_router.post(
-    "", response_model=MemberOut, status_code=status.HTTP_201_CREATED
-)
+def _member_out(member: Member, user: User) -> dict:
+    """Serialize a member for this caller: only admins see the NID."""
+    schema = MemberAdminOut if user.role == UserRole.admin else MemberOut
+    return schema.model_validate(member).model_dump()
+
+
+@members_router.post("", status_code=status.HTTP_201_CREATED)
 async def create_member(
     data: MemberCreate, session: SessionDep, actor: AdminOrManagerUser
-) -> Member:
+):
     # An admin's member is active at once; a manager's is a proposal
     # that waits for an admin's approval (see the service).
-    return await services.create_member(session, actor, data)
+    member = await services.create_member(session, actor, data)
+    return _member_out(member, actor)
 
 
-@members_router.get("", response_model=list[MemberOut])
+@members_router.get("")
 async def list_members(
     session: SessionDep,
     current_user: CurrentUser,
@@ -41,7 +48,7 @@ async def list_members(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
-    return await services.list_members(
+    members = await services.list_members(
         session,
         search=search,
         area_id=area_id,
@@ -51,34 +58,39 @@ async def list_members(
         status=status_filter,
         viewer=current_user,
     )
+    return [_member_out(member, current_user) for member in members]
 
 
-@members_router.post("/{member_id}/approve", response_model=MemberOut)
+@members_router.post("/{member_id}/approve")
 async def approve_member(
     member_id: int, session: SessionDep, admin: AdminUser
-) -> Member:
-    return await services.approve_member(session, member_id)
+):
+    member = await services.approve_member(session, member_id)
+    return _member_out(member, admin)
 
 
-@members_router.post("/{member_id}/reject", response_model=MemberOut)
+@members_router.post("/{member_id}/reject")
 async def reject_member(
     member_id: int, session: SessionDep, admin: AdminUser
-) -> Member:
-    return await services.reject_member(session, member_id)
+):
+    member = await services.reject_member(session, member_id)
+    return _member_out(member, admin)
 
 
-@members_router.get("/{member_id}", response_model=MemberOut)
+@members_router.get("/{member_id}")
 async def get_member(
     member_id: int, session: SessionDep, current_user: CurrentUser
-) -> Member:
-    return await services.get_member(session, member_id, viewer=current_user)
+):
+    member = await services.get_member(session, member_id, viewer=current_user)
+    return _member_out(member, current_user)
 
 
-@members_router.patch("/{member_id}", response_model=MemberOut)
+@members_router.patch("/{member_id}")
 async def update_member(
     member_id: int, data: MemberUpdate, session: SessionDep, admin: AdminUser
-) -> Member:
-    return await services.update_member(session, member_id, data)
+):
+    member = await services.update_member(session, member_id, data)
+    return _member_out(member, admin)
 
 
 @members_router.delete(
@@ -90,18 +102,17 @@ async def delete_member(
     await services.delete_member(session, member_id)
 
 
-@members_router.patch(
-    "/{member_id}/account-type", response_model=MemberOut
-)
+@members_router.patch("/{member_id}/account-type")
 async def change_account_type(
     member_id: int,
     data: AccountTypeUpdate,
     session: SessionDep,
     admin: AdminUser,
-) -> Member:
-    return await services.change_account_type(
+):
+    member = await services.change_account_type(
         session, member_id, data.account_type
     )
+    return _member_out(member, admin)
 
 
 @members_router.get("/{member_id}/balance", response_model=MemberBalanceOut)
