@@ -97,26 +97,6 @@ async def fee_outstanding_for_loan(
     return Decimal(total)
 
 
-async def fee_outstanding_for_member(
-    session: AsyncSession, member_id: int
-) -> Decimal:
-    total = await session.scalar(
-        select(
-            func.coalesce(
-                func.sum(
-                    Installment.late_fee_charged - Installment.late_fee_paid
-                ),
-                0,
-            )
-        )
-        .join(Loan, Installment.loan_id == Loan.id)
-        .where(
-            Loan.member_id == member_id,
-            Installment.late_fee_charged.is_not(None),
-        )
-    )
-    return Decimal(total)
-
 
 async def count_payments_for_loan(
     session: AsyncSession, loan_id: int

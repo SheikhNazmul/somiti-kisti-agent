@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.dates import today_dhaka
-from app.core.errors import ConflictError, UnauthorizedError
+from app.core.errors import ConflictError, UnauthorizedError, ValidationError
 from app.core.security import hash_password, verify_password
 from app.modules.areas import repositories as area_repositories
 from app.integrations.llm.client import generate_reply
@@ -109,7 +109,10 @@ async def change_password(
     if not member.password_hash or not verify_password(
         data.old_password, member.password_hash
     ):
-        raise UnauthorizedError("Current password is incorrect")
+        # 400, not 401: the member's token is fine — the portal
+        # treats any 401 as a dead session and would log them out
+        # instead of showing this message.
+        raise ValidationError("Current password is incorrect")
     member.password_hash = hash_password(data.new_password)
     # Changing the password kills every other portal token.
     member.token_version += 1
