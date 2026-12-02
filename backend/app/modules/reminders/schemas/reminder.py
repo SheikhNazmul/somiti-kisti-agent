@@ -14,3 +14,4 @@ class ReminderSummaryOut(BaseModel):
     members_due: int
     sent: int
     failed: int
+    skipped: int = 0

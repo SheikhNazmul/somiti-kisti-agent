@@ -59,3 +59,6 @@ class Member(Base, TimeStampMixin):
     password_hash: Mapped[str | None] = mapped_column(
         String(255), nullable=True
     )
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )

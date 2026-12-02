@@ -15,6 +15,10 @@ from app.mcp.server import mcp_http_app
 
 logger = logging.getLogger(__name__)
 
+# httpx logs full request URLs at INFO; the SMS gateway URL carries the
+# API key as a query parameter, so keep httpx at WARNING.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

@@ -32,6 +32,7 @@ async def list_members(
     status: MemberStatus | None = None,
     only_active: bool = False,
     include_own_for: uuid.UUID | None = None,
+    restrict_area_ids: list[int] | None = None,
 ) -> list[Member]:
     query = select(Member)
     # Who may see not-yet-approved members: an admin sees everyone
@@ -55,6 +56,13 @@ async def list_members(
                 Member.phone.ilike(pattern),
             )
         )
+    if restrict_area_ids is not None:
+        area_cond = Member.area_id.in_(restrict_area_ids)
+        if include_own_for is not None:
+            area_cond = or_(
+                area_cond, Member.created_by == include_own_for
+            )
+        query = query.where(area_cond)
     if area_id is not None:
         query = query.where(Member.area_id == area_id)
     if account_type is not None:

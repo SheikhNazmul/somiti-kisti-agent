@@ -17,7 +17,18 @@ async def list_due(
     area_id: int | None = None,
     on_date: date | None = Query(None, alias="date"),
 ):
-    return await services.list_due(session, on_date=on_date, area_id=area_id)
+    return await services.list_due(session, on_date=on_date, area_id=area_id, viewer=current_user)
+
+
+@installments_router.get("/payments/member/{member_id}")
+async def list_member_payments(
+    member_id: int,
+    session: SessionDep,
+    current_user: CurrentUser,
+):
+    return await services.list_member_payments(
+        session, member_id, viewer=current_user
+    )
 
 
 @installments_router.post(

@@ -45,12 +45,16 @@ async def send_sms(phone: str, message: str) -> str:
         logger.exception("SMS gateway request failed")
         raise SmsError() from None
     text = response.text.strip()
-    # BulkSMSBD answers JSON with response_code 202 on success; other
-    # gateways of the same shape answer 200. Anything else is a failure
-    # the caller records — the raw text is kept for the log either way.
-    if response.status_code == 200 and ('"response_code":202' in text.replace(" ", "") or "202" in text[:40]):
-        return text
-    if response.status_code == 200 and "success" in text.lower():
-        return text
+    # BulkSMSBD answers JSON with response_code 202 on success. Parse
+    # the JSON properly — a non-JSON answer is a failure, never a
+    # success guessed from the raw text. The raw text is still kept
+    # for the log either way.
+    if response.status_code == 200:
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and data.get("response_code") == 202:
+            return text
     logger.warning("SMS gateway refused: %s", text[:200])
     raise SmsError(f"SMS gateway refused: {text[:120]}")

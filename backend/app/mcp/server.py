@@ -87,7 +87,8 @@ class McpAuthMiddleware:
             headers = {key.lower(): value for key, value in scope.get("headers", [])}
             raw = headers.get(b"authorization", b"").decode("latin-1")
             token = raw[7:].strip() if raw.lower().startswith("bearer ") else ""
-            if not await dependencies.token_is_valid(token):
+            mcp_user = await dependencies.authenticate_token(token)
+            if mcp_user is None:
                 response = JSONResponse(
                     {
                         "error": "unauthorized",
@@ -98,6 +99,12 @@ class McpAuthMiddleware:
                 )
                 await response(scope, receive, send)
                 return
+            reset = dependencies.current_mcp_user_id.set(mcp_user.id)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                dependencies.current_mcp_user_id.reset(reset)
+            return
         await self.app(scope, receive, send)
 
 

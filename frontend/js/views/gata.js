@@ -227,6 +227,7 @@ export async function renderGataDetail(view, params, isCurrent) {
               ${r.transaction_id ? `<span>TrxID: ${esc(r.transaction_id)}</span>` : ''}
               ${r.receiver_number ? `<span>নম্বর: ${esc(r.receiver_number)}</span>` : ''}
               ${r.paid_by_name ? `<span>দিয়েছেন: ${esc(r.paid_by_name)} (${esc(label('role', r.paid_by_role))})</span>` : '<span>কে দিয়েছেন recorded নেই</span>'}
+              ${(r.candidate_names || []).length ? `<span>ড্র-তে ছিলেন: ${esc(r.candidate_names.join(', '))}</span>` : ''}
               ${r.paid_on ? `<span>${esc(fmtDate(r.paid_on))}</span>` : ''}
             </div>
           </div>

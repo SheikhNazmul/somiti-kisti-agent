@@ -46,9 +46,10 @@ async def seed_areas(session) -> dict[str, Area]:
     return areas
 
 
-async def seed_users(session) -> list[User]:
+async def seed_users(session, include_demo: bool = True) -> list[User]:
     users = []
-    for item in load("users.json"):
+    demo_items = load("users.json") if include_demo else []
+    for item in demo_items:
         user = await session.scalar(
             select(User).where(User.email == item["email"])
         )
@@ -219,12 +220,14 @@ async def seed_gata(session, members: dict[str, Member], collector: User) -> Non
 
 async def main() -> None:
     async with SessionLocal() as session:
-        users = await seed_users(session)
-        if not get_settings().SEED_DEMO_DATA:
+        demo = get_settings().SEED_DEMO_DATA
+        users = await seed_users(session, include_demo=demo)
+        if not demo:
             await session.commit()
             print(
-                "SEED_DEMO_DATA is off: only user accounts were seeded; "
-                "areas, members, loans and gata were left as they are."
+                "SEED_DEMO_DATA is off: only the owner account was "
+                "seeded; demo accounts, areas, members, loans and gata "
+                "were left as they are."
             )
             return
         areas = await seed_areas(session)

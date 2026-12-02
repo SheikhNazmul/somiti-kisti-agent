@@ -71,7 +71,7 @@ async def reject_member(
 async def get_member(
     member_id: int, session: SessionDep, current_user: CurrentUser
 ) -> Member:
-    return await services.get_member(session, member_id)
+    return await services.get_member(session, member_id, viewer=current_user)
 
 
 @members_router.patch("/{member_id}", response_model=MemberOut)
@@ -108,4 +108,4 @@ async def change_account_type(
 async def get_balance(
     member_id: int, session: SessionDep, current_user: CurrentUser
 ):
-    return await services.get_balance(session, member_id)
+    return await services.get_balance(session, member_id, viewer=current_user)

@@ -180,7 +180,7 @@ ALTER TABLE somiti.gata_members ENABLE TRIGGER ALL;
 ALTER TABLE somiti.users DISABLE TRIGGER ALL;
 
 COPY somiti.users (id, email, password_hash, full_name, role, is_active, created_at, updated_at, area_id, created_by) FROM stdin;
-0293264e-72a5-4860-82db-0ebf6463609a	manager@somiti.local	$argon2id$v=19$m=65536,t=3,p=4$MrRIFMz8oyrumF+/LHaipQ$bmt+r+hknK8YZ/6MmlXHiDClX23fLEKYy0T9GTvWQWM	Somiti Manager	admin	t	2026-11-30 05:37:42.556884+00	2026-11-30 05:37:42.556884+00	\N	\N
+0293264e-72a5-4860-82db-0ebf6463609a	admin@somiti.local	$argon2id$v=19$m=65536,t=3,p=4$MrRIFMz8oyrumF+/LHaipQ$bmt+r+hknK8YZ/6MmlXHiDClX23fLEKYy0T9GTvWQWM	Somiti Manager	admin	t	2026-11-30 05:37:42.556884+00	2026-11-30 05:37:42.556884+00	\N	\N
 ae429c3f-8bb3-4824-b27f-e7b052f4d752	sheikhnazmulislamnir@gmail.com	$argon2id$v=19$m=65536,t=3,p=4$DittIVlSVK0MEEml1yjM4g$d2zzXN52nqnbXkeum3LfSJsujP29QWS4q6GXJqaKDKs	Sheikh Nazmul Islam	admin	t	2026-11-30 08:32:52.508039+00	2026-11-30 08:32:52.508039+00	\N	\N
 e15cf04d-f452-4c6e-97b9-bd27bf6d5b9e	supervisor@somiti.local	$argon2id$v=19$m=65536,t=3,p=4$+VPLqX184olS4f6jCQVtDA$2sL09hmSIHn9GsQzh81A3WY8PJBwmWcX4utohS0qh88	Somiti Supervisor	manager	t	2026-11-30 05:37:42.556884+00	2026-11-30 08:45:20.751912+00	1	\N
 c057db65-fe62-4f63-83aa-ad9ebb19238d	rahim@somiti.local	$argon2id$v=19$m=65536,t=3,p=4$1TmGpWYdrYX6WJEFA19Y9w$PN1ClGsV8AYh0cRlxHyRGvxVbtUOLaD6kMwIqZyZq74	Rahim Uddin	collector	t	2026-11-30 05:37:42.556884+00	2026-11-30 08:45:20.770231+00	1	\N

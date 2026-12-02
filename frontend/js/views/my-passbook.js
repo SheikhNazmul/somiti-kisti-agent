@@ -86,6 +86,17 @@ export async function renderMyPassbook(root, { onLogout }) {
             <td class="num"><b>${money(toNumber(i.amount_due) - toNumber(i.amount_paid))}</b></td>
           </tr>`).join('')}</tbody></table></div>` : '<p class="small muted" style="margin-top:12px">আজ পর্যন্ত কোনো বকেয়া কিস্তি নেই।</p>'}
 
+      <h3 class="pb-sec">আমার জমার ইতিহাস</h3>
+      ${(data.payments || []).length ? `<div class="table-wrap"><table class="table">
+        <thead><tr><th>তারিখ</th><th>কিস্তি</th><th class="num">জমা</th><th>পদ্ধতি</th><th>নিয়েছেন</th></tr></thead>
+        <tbody>${data.payments.map((r) => `<tr>
+          <td class="nowrap">${esc(fmtDate(r.paid_on))}</td>
+          <td>${num(r.installment_number)}</td>
+          <td class="num"><b>${money(r.amount)}</b></td>
+          <td>${esc(({ cash: 'Cash (নগদ)', bkash: 'bKash (বিকাশ)', nagad: 'Nagad (নগদ)' })[r.payment_method] || r.payment_method)}${r.transaction_id ? ` · ${esc(r.transaction_id)}` : ''}</td>
+          <td>${esc(r.collected_by_name || '—')}</td>
+        </tr>`).join('')}</tbody></table></div>` : '<p class="small muted" style="margin-top:12px">এখনো কোনো জমা পড়েনি।</p>'}
+
       <h3 class="pb-sec">Islamic ঘূর্ণায়মান সঞ্চয়</h3>
       ${data.groups.length ? `<div class="table-wrap"><table class="table">
         <thead><tr><th>গ্রুপ</th><th class="num">প্রতি রাউন্ডে</th><th>রাউন্ড</th><th>অবস্থা</th><th>এই রাউন্ডে</th></tr></thead>

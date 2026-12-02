@@ -43,6 +43,8 @@ async def get_current_member(
     except (ValueError, IndexError):
         raise credentials_error from None
     member = await repositories.get_member_by_id(session, member_id)
+    if member is not None and int(payload.get("ver") or 0) != member.token_version:
+        raise credentials_error
     if (
         member is None
         or member.status != MemberStatus.active

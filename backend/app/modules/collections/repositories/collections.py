@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.gata.models import GataPayment
-from app.modules.installments.models import Installment
+from app.modules.installments.models import Installment, InstallmentPayment
 from app.modules.loans.models import Loan
 from app.modules.members.models import Member
 from app.modules.users.models import User, UserRole
@@ -17,10 +17,10 @@ async def collected_by_user_between(
     session: AsyncSession, user_id: uuid.UUID, start: date, end: date
 ) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0)).where(
-            Installment.collected_by == user_id,
-            Installment.paid_on >= start,
-            Installment.paid_on <= end,
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0)).where(
+            InstallmentPayment.collected_by == user_id,
+            InstallmentPayment.paid_on >= start,
+            InstallmentPayment.paid_on <= end,
         )
     )
     gata = await session.scalar(
@@ -37,8 +37,8 @@ async def collected_by_user_total(
     session: AsyncSession, user_id: uuid.UUID
 ) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0)).where(
-            Installment.collected_by == user_id
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0)).where(
+            InstallmentPayment.collected_by == user_id
         )
     )
     gata = await session.scalar(
@@ -53,13 +53,13 @@ async def collected_in_area_between(
     session: AsyncSession, area_id: int, start: date, end: date
 ) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0))
-        .join(User, Installment.collected_by == User.id)
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0))
+        .join(User, InstallmentPayment.collected_by == User.id)
         .join(user_areas, user_areas.c.user_id == User.id)
         .where(
             user_areas.c.area_id == area_id,
-            Installment.paid_on >= start,
-            Installment.paid_on <= end,
+            InstallmentPayment.paid_on >= start,
+            InstallmentPayment.paid_on <= end,
         )
     )
     gata = await session.scalar(
@@ -79,9 +79,9 @@ async def collected_all_between(
     session: AsyncSession, start: date, end: date
 ) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0)).where(
-            Installment.paid_on >= start,
-            Installment.paid_on <= end,
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0)).where(
+            InstallmentPayment.paid_on >= start,
+            InstallmentPayment.paid_on <= end,
         )
     )
     gata = await session.scalar(
@@ -95,7 +95,7 @@ async def collected_all_between(
 
 async def collected_all_total(session: AsyncSession) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0))
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0))
     )
     gata = await session.scalar(
         select(func.coalesce(func.sum(GataPayment.amount), 0))
@@ -107,8 +107,8 @@ async def collected_in_area_total(
     session: AsyncSession, area_id: int
 ) -> Decimal:
     installments = await session.scalar(
-        select(func.coalesce(func.sum(Installment.amount_paid), 0))
-        .join(User, Installment.collected_by == User.id)
+        select(func.coalesce(func.sum(InstallmentPayment.amount), 0))
+        .join(User, InstallmentPayment.collected_by == User.id)
         .join(user_areas, user_areas.c.user_id == User.id)
         .where(user_areas.c.area_id == area_id)
     )

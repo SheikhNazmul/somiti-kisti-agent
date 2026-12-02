@@ -63,6 +63,9 @@ export async function renderPassbook(view, params, isCurrent) {
       <div id="pb-loans">${skeletonRows(2)}</div>
       <div id="pb-due">${skeletonRows(2)}</div>
 
+      <h3 class="pb-sec">জমার ইতিহাস</h3>
+      <div id="pb-payments">${skeletonRows(2)}</div>
+
       <h3 class="pb-sec">Islamic ঘূর্ণায়মান সঞ্চয়</h3>
       <div id="pb-gata">${skeletonRows(2)}</div>
 
@@ -116,6 +119,28 @@ export async function renderPassbook(view, params, isCurrent) {
     }
   } catch {
     if (isCurrent()) $('pb-due').innerHTML = `<p class="small muted" style="margin-top:12px">বকেয়া তালিকা লোড হয়নি।</p>`;
+  }
+
+  // Joma-r itihash: every payment this member made, from the ledger
+  try {
+    const payments = await api.installments.memberPayments(id);
+    if (!isCurrent()) return;
+    const el = $('pb-payments');
+    if (!payments.length) {
+      el.innerHTML = `<p class="small muted" style="margin-top:12px">এখনো কোনো জমা পড়েনি।</p>`;
+    } else {
+      el.innerHTML = `<div class="table-wrap"><table class="table">
+        <thead><tr><th>তারিখ</th><th>কিস্তি</th><th class="num">জমা</th><th>পদ্ধতি</th><th>নিয়েছেন</th></tr></thead>
+        <tbody>${payments.map((r) => `<tr>
+          <td class="nowrap">${esc(fmtDate(r.paid_on))}</td>
+          <td>${num(r.installment_number)}</td>
+          <td class="num"><b>${money(r.amount)}</b></td>
+          <td>${esc(METHOD[r.payment_method] || r.payment_method)}${r.transaction_id ? ` · ${esc(r.transaction_id)}` : ''}</td>
+          <td>${esc(r.collected_by_name || '—')}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    }
+  } catch {
+    if (isCurrent()) $('pb-payments').innerHTML = `<p class="small muted" style="margin-top:12px">জমার ইতিহাস লোড হয়নি।</p>`;
   }
 
   // Sanchay: which groups this member belongs to + what they won

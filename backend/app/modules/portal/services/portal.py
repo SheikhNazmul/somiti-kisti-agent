@@ -27,7 +27,7 @@ from app.modules.portal.schemas import (
     PortalChangePassword,
     PortalGroupOut,
     PortalLogin,
-    PortalMeOut,
+    PortalMeOut, PortalPaymentOut,
     PortalSetPassword,
     PortalWinningOut,
 )
@@ -45,7 +45,7 @@ def _enum_value(value) -> str:
     return str(getattr(value, "value", value))
 
 
-def _member_token(member_id: int) -> str:
+def _member_token(member: Member) -> str:
     """A JWT the staff dependency cannot accept: its subject is
     'member:<id>', not a user UUID, so a member token never opens a
     staff endpoint."""
@@ -53,7 +53,12 @@ def _member_token(member_id: int) -> str:
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=settings.JWT_EXPIRE_MINUTES
     )
-    payload = {"sub": f"member:{member_id}", "kind": "member", "exp": expire}
+    payload = {
+        "sub": f"member:{member.id}",
+        "kind": "member",
+        "exp": expire,
+        "ver": member.token_version,
+    }
     return jwt.encode(
         payload,
         settings.JWT_SECRET.get_secret_value(),
@@ -80,6 +85,8 @@ async def set_password(session: AsyncSession, data: PortalSetPassword) -> None:
             "Password already set. Log in, or ask the somiti office for help."
         )
     member.password_hash = hash_password(data.new_password)
+    # Changing the password kills every other portal token.
+    member.token_version += 1
     await session.flush()
 
 
@@ -93,7 +100,7 @@ async def login(session: AsyncSession, data: PortalLogin) -> str:
         or not verify_password(data.password, member.password_hash)
     ):
         raise UnauthorizedError("Phone number or password is incorrect")
-    return _member_token(member.id)
+    return _member_token(member)
 
 
 async def change_password(
@@ -104,6 +111,8 @@ async def change_password(
     ):
         raise UnauthorizedError("Current password is incorrect")
     member.password_hash = hash_password(data.new_password)
+    # Changing the password kills every other portal token.
+    member.token_version += 1
     await session.flush()
 
 
@@ -157,6 +166,9 @@ async def my_passbook(session: AsyncSession, member: Member) -> PortalMeOut:
                     )
                 )
 
+    payments = await installment_services.list_member_payments(
+        session, member.id
+    )
     return PortalMeOut(
         member=MemberOut.model_validate(member),
         area_name=area.name if area is not None else None,
@@ -167,6 +179,7 @@ async def my_passbook(session: AsyncSession, member: Member) -> PortalMeOut:
         ],
         groups=groups,
         winnings=winnings,
+        payments=payments,
     )
 
 

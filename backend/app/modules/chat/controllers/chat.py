@@ -11,4 +11,4 @@ chat_router = APIRouter(prefix="/chat", tags=["chat"])
 async def chat(
     data: ChatRequest, session: SessionDep, current_user: CurrentUser
 ) -> ChatResponse:
-    return await services.get_reply(session, data)
+    return await services.get_reply(session, data, current_user)

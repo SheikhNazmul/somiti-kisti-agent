@@ -1,12 +1,14 @@
 import enum
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
+    JSON,
     Enum,
     ForeignKey,
     Integer,
@@ -179,3 +181,9 @@ class GataPayout(Base, TimeStampMixin):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
     paid_on: Mapped[date] = mapped_column(Date, nullable=False)
+    candidate_ids: Mapped[list[int] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    drawn_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

@@ -1,9 +1,10 @@
-import random
+import secrets
+from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dates import today_dhaka
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.modules.gata import repositories
 from app.modules.gata.models import (
     GataGroup,
@@ -23,12 +24,15 @@ from app.modules.gata.schemas import (
 from app.modules.members import repositories as member_repositories
 from app.modules.members.models import AccountType, MemberStatus
 from app.modules.users import repositories as user_repositories
+from app.modules.users.dependencies import user_can_access_area
 from app.modules.users.models import User
 
 
 def choose_winner(candidates: list[GataMember]) -> GataMember:
-    """Lottery: pick one member at random from those who have not won."""
-    return random.choice(candidates)
+    """Lottery: pick one member from those who have not won, using the
+    operating system's cryptographic randomness — the draw cannot be
+    predicted or reproduced from a seed."""
+    return secrets.SystemRandom().choice(candidates)
 
 
 async def get_group(session: AsyncSession, group_id: int) -> GataGroup:
@@ -136,6 +140,13 @@ async def record_payment(
     )
     if gata_member is None:
         raise NotFoundError("Member is not in this group")
+    member = await member_repositories.get_member_by_id(
+        session, data.member_id
+    )
+    if member is None or not user_can_access_area(
+        current_user, member.area_id
+    ):
+        raise ForbiddenError("You do not cover this member's area")
     round_now = await current_round(session, group)
     if data.round_number != round_now:
         raise ConflictError(
@@ -170,7 +181,9 @@ async def payout(
     data: GataPayoutCreate,
     current_user: User,
 ) -> GataPayoutOut:
-    group = await get_group(session, group_id)
+    group = await repositories.get_group_for_update(session, group_id)
+    if group is None:
+        raise NotFoundError("Gata group not found")
     if group.status != GataGroupStatus.running:
         raise ConflictError("Payout is only possible in a running group")
     members = await repositories.list_members(session, group.id)
@@ -215,6 +228,8 @@ async def payout(
         receiver_number=data.receiver_number,
         paid_by=current_user.id,
         paid_on=today_dhaka(),
+        candidate_ids=[m.member_id for m in candidates],
+        drawn_at=datetime.now(timezone.utc),
     )
     await repositories.add_payout(session, payout_row)
     role = getattr(current_user.role, "value", current_user.role)
@@ -276,6 +291,10 @@ async def list_payout_history(
             if row.paid_by is not None
             else None
         )
+        candidate_names = []
+        for cid in row.candidate_ids or []:
+            cm = await member_repositories.get_member_by_id(session, cid)
+            candidate_names.append(cm.full_name if cm else str(cid))
         history.append(
             GataPayoutHistoryOut(
                 round_number=row.round_number,
@@ -292,6 +311,9 @@ async def list_payout_history(
                     else None
                 ),
                 paid_on=row.paid_on,
+                candidate_ids=row.candidate_ids,
+                candidate_names=candidate_names,
+                drawn_at=row.drawn_at,
             )
         )
     return history

@@ -1,6 +1,6 @@
 [
   {
-    "email": "manager@somiti.local",
+    "email": "admin@somiti.local",
     "password": "manager123",
     "full_name": "Somiti Manager",
     "role": "admin"

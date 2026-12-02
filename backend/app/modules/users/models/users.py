@@ -60,6 +60,9 @@ class User(Base, TimeStampMixin):
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True
     )
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )
     area_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("areas.id"), nullable=True
     )

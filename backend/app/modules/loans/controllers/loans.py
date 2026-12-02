@@ -27,7 +27,12 @@ async def list_loans(
     offset: int = Query(0, ge=0),
 ):
     return await services.list_loans(
-        session, member_id=member_id, status=status, limit=limit, offset=offset
+        session,
+        member_id=member_id,
+        status=status,
+        limit=limit,
+        offset=offset,
+        viewer=current_user,
     )
 
 
@@ -35,7 +40,7 @@ async def list_loans(
 async def get_loan(
     loan_id: int, session: SessionDep, current_user: CurrentUser
 ) -> Loan:
-    return await services.get_loan(session, loan_id)
+    return await services.get_loan(session, loan_id, viewer=current_user)
 
 
 @loans_router.patch("/{loan_id}/status", response_model=LoanOut)

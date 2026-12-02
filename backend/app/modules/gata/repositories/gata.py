@@ -19,6 +19,17 @@ async def get_group_by_id(
     return await session.get(GataGroup, group_id)
 
 
+async def get_group_for_update(
+    session: AsyncSession, group_id: int
+) -> GataGroup | None:
+    """The group row under a SELECT ... FOR UPDATE lock — two payout
+    taps at the same moment queue up, and the second one then meets
+    the already-recorded payout instead of racing the first."""
+    return await session.scalar(
+        select(GataGroup).where(GataGroup.id == group_id).with_for_update()
+    )
+
+
 async def get_group_by_name(
     session: AsyncSession, name: str
 ) -> GataGroup | None:
@@ -145,6 +156,24 @@ async def sum_collected_between(
             func.coalesce(func.sum(GataPayment.amount), 0),
             func.count(),
         ).where(
+            GataPayment.paid_on >= start,
+            GataPayment.paid_on <= end,
+        )
+    )
+    total, count = result.one()
+    return Decimal(total), count
+
+
+async def sum_collected_by_user_between(
+    session: AsyncSession, user_id, start: date, end: date
+) -> tuple[Decimal, int]:
+    """One collector's own gata collections in a period."""
+    result = await session.execute(
+        select(
+            func.coalesce(func.sum(GataPayment.amount), 0),
+            func.count(),
+        ).where(
+            GataPayment.collected_by == user_id,
             GataPayment.paid_on >= start,
             GataPayment.paid_on <= end,
         )

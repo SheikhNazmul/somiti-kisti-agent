@@ -1,0 +1,297 @@
+"""API rules from the review: roles, areas, gata payout, portal
+separation and token revocation — exercised over real HTTP against
+the seeded database."""
+
+import os
+
+import pytest
+
+from conftest import (
+    ADMIN_EMAIL,
+    ADMIN_PASSWORD,
+    COLLECTOR_EMAIL,
+    COLLECTOR_PASSWORD,
+    OWNER_EMAIL,
+    OWNER_PASSWORD,
+    auth,
+    login,
+    unique,
+)
+
+
+@pytest.fixture()
+async def admin_token(client):
+    return await login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+
+@pytest.fixture()
+async def owner_token(client):
+    return await login(client, OWNER_EMAIL, OWNER_PASSWORD)
+
+
+async def make_member(client, token, area_id, account_type="both"):
+    from conftest import unique_phone
+
+    phone = unique_phone()
+    response = await client.post(
+        "/members",
+        headers=auth(token),
+        json={
+            "full_name": f"Test {unique('member')}",
+            "phone": phone,
+            "nid_last4": "4321",
+            "area_id": area_id,
+            "account_type": account_type,
+            "joined_on": "2026-01-05",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+# --- role rules -----------------------------------------------------
+
+
+async def test_collector_cannot_create_user(client):
+    token = await login(client, COLLECTOR_EMAIL, COLLECTOR_PASSWORD)
+    response = await client.post(
+        "/users",
+        headers=auth(token),
+        json={
+            "email": f"{unique('x')}@example.com",
+            "password": "password123",
+            "full_name": "Nope",
+            "role": "collector",
+            "area_ids": [1],
+        },
+    )
+    assert response.status_code == 403
+
+
+async def test_non_owner_admin_cannot_create_admin(client, admin_token):
+    response = await client.post(
+        "/users",
+        headers=auth(admin_token),
+        json={
+            "email": f"{unique('boss')}@example.com",
+            "password": "password123",
+            "full_name": "Second Admin",
+            "role": "admin",
+        },
+    )
+    assert response.status_code == 403
+
+
+async def test_owner_can_create_admin(client, owner_token):
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('boss')}@example.com",
+            "password": "password123",
+            "full_name": "Second Admin",
+            "role": "admin",
+        },
+    )
+    assert response.status_code == 201, response.text
+
+
+# --- area rules (issue 5) -------------------------------------------
+
+
+async def _area_ids(client, token):
+    response = await client.get("/areas", headers=auth(token))
+    assert response.status_code == 200
+    return [row["id"] for row in response.json()]
+
+
+async def test_collector_sees_only_own_area_members(client, owner_token, admin_token):
+    areas = await _area_ids(client, admin_token)
+    assert len(areas) >= 2
+    mine, other = areas[0], areas[1]
+    member = await make_member(client, admin_token, other)
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('col')}@example.com",
+            "password": "password123",
+            "full_name": "One Area Collector",
+            "role": "collector",
+            "area_ids": [mine],
+        },
+    )
+    assert response.status_code == 201, response.text
+    token = await login(
+        client, response.json()["email"], "password123"
+    )
+    listing = await client.get("/members", headers=auth(token))
+    assert listing.status_code == 200
+    assert all(row["id"] != member["id"] for row in listing.json())
+    detail = await client.get(f"/members/{member['id']}", headers=auth(token))
+    assert detail.status_code == 403
+
+
+async def test_collector_cannot_pay_other_area_installment(
+    client, owner_token, admin_token
+):
+    areas = await _area_ids(client, admin_token)
+    mine, other = areas[0], areas[1]
+    member = await make_member(client, admin_token, other)
+    loan = await client.post(
+        "/loans",
+        headers=auth(admin_token),
+        json={
+            "member_id": member["id"],
+            "principal": 2000,
+            "service_charge_pct": 10,
+            "num_installments": 2,
+            "start_date": "2026-09-01",
+        },
+    )
+    assert loan.status_code == 201, loan.text
+    due = await client.get("/installments/due", headers=auth(admin_token))
+    row = next(r for r in due.json() if r["loan_id"] == loan.json()["id"])
+    response = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('col')}@example.com",
+            "password": "password123",
+            "full_name": "One Area Collector",
+            "role": "collector",
+            "area_ids": [mine],
+        },
+    )
+    token = await login(client, response.json()["email"], "password123")
+    pay = await client.post(
+        f"/installments/{row['id']}/pay",
+        headers=auth(token),
+        json={"amount": 100},
+    )
+    assert pay.status_code == 403, pay.text
+
+
+# --- gata rules -------------------------------------------------------
+
+
+async def test_gata_payout_blocked_until_everyone_paid(
+    client, admin_token
+):
+    members = [
+        await make_member(client, admin_token, 1, account_type="gata")
+        for _ in range(2)
+    ]
+    group = await client.post(
+        "/gata/groups",
+        headers=auth(admin_token),
+        json={
+            "name": unique("Circle"),
+            "amount": 1000,
+            "frequency": "weekly",
+            "total_slots": 2,
+            "start_date": "2026-11-02",
+        },
+    )
+    assert group.status_code == 201, group.text
+    gid = group.json()["id"]
+    for member in members:
+        added = await client.post(
+            f"/gata/groups/{gid}/members",
+            headers=auth(admin_token),
+            json={"member_id": member["id"]},
+        )
+        assert added.status_code in (200, 201), added.text
+    started = await client.post(
+        f"/gata/groups/{gid}/start", headers=auth(admin_token)
+    )
+    assert started.status_code == 200, started.text
+    payout = await client.post(
+        f"/gata/groups/{gid}/payout",
+        headers=auth(admin_token),
+        json={"payment_method": "cash"},
+    )
+    assert payout.status_code == 409, payout.text
+    for member in members:
+        paid = await client.post(
+            f"/gata/groups/{gid}/payments",
+            headers=auth(admin_token),
+            json={"member_id": member["id"], "round_number": 1},
+        )
+        assert paid.status_code in (200, 201), paid.text
+    payout = await client.post(
+        f"/gata/groups/{gid}/payout",
+        headers=auth(admin_token),
+        json={"payment_method": "cash"},
+    )
+    assert payout.status_code == 200, payout.text
+    history = await client.get(
+        f"/gata/groups/{gid}/payouts", headers=auth(admin_token)
+    )
+    assert history.status_code == 200
+    row = history.json()[0]
+    # The draw is on record: who was in it, and when it happened.
+    assert sorted(row["candidate_ids"]) == sorted(
+        m["id"] for m in members
+    )
+    assert row["drawn_at"] is not None
+
+
+# --- portal separation ------------------------------------------------
+
+
+async def test_portal_and_staff_tokens_are_separate(client, admin_token):
+    member = await make_member(client, admin_token, 1)
+    set_pw = await client.post(
+        "/portal/set-password",
+        json={
+            "phone": member["phone"],
+            "nid_last4": "4321",
+            "new_password": "memberpass1",
+        },
+    )
+    assert set_pw.status_code == 204, set_pw.text
+    member_login = await client.post(
+        "/portal/login",
+        json={"phone": member["phone"], "password": "memberpass1"},
+    )
+    assert member_login.status_code == 200
+    member_token = member_login.json()["access_token"]
+    staff_side = await client.get("/members", headers=auth(member_token))
+    assert staff_side.status_code == 401
+    portal_side = await client.get("/portal/me", headers=auth(admin_token))
+    assert portal_side.status_code == 401
+    own = await client.get("/portal/me", headers=auth(member_token))
+    assert own.status_code == 200
+    # The member's own payment history rides along (empty for him).
+    assert own.json()["payments"] == []
+
+
+# --- token revocation (issue 12) ---------------------------------------
+
+
+async def test_password_reset_kills_old_tokens(client, owner_token):
+    created = await client.post(
+        "/users",
+        headers=auth(owner_token),
+        json={
+            "email": f"{unique('rev')}@example.com",
+            "password": "password123",
+            "full_name": "Revoke Me",
+            "role": "collector",
+            "area_ids": [1],
+        },
+    )
+    assert created.status_code == 201, created.text
+    user_id = created.json()["id"]
+    old_token = await login(client, created.json()["email"], "password123")
+    ok = await client.get("/areas", headers=auth(old_token))
+    assert ok.status_code == 200
+    reset = await client.post(
+        f"/users/{user_id}/reset-password",
+        headers=auth(owner_token),
+        json={"new_password": "newpassword1"},
+    )
+    assert reset.status_code == 200, reset.text
+    stale = await client.get("/areas", headers=auth(old_token))
+    assert stale.status_code == 401

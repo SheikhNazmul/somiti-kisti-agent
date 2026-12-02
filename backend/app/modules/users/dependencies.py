@@ -28,10 +28,22 @@ async def get_current_user(
     user = await repositories.get_user_by_id(session, user_id)
     if user is None or not user.is_active:
         raise credentials_error
+    if int(payload.get("ver") or 0) != user.token_version:
+        raise credentials_error
     return user
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def user_can_access_area(user: User, area_id: int | None) -> bool:
+    """The one area rule every module follows: an admin reaches every
+    area; anyone else reaches only the areas assigned to him."""
+    if user.role == UserRole.admin:
+        return True
+    if area_id is None:
+        return False
+    return area_id in user.area_ids
 
 
 async def require_admin(current_user: CurrentUser) -> User:

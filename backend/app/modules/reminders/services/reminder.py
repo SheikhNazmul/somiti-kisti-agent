@@ -50,11 +50,23 @@ async def send_due_reminders(
         entry["count"] += 1
         entry["total"] += row.amount_due - row.amount_paid
 
+    from datetime import datetime, time, timedelta
+
+    from app.core.dates import DHAKA
+
+    day_start = datetime.combine(today_dhaka(), time.min, tzinfo=DHAKA)
+    day_end = day_start + timedelta(days=1)
     sent = 0
     failed = 0
+    skipped = 0
     for member_id, entry in by_member.items():
         member = await member_repositories.get_member_by_id(session, member_id)
         if member is None:
+            continue
+        if await repositories.has_sent_in_window(
+            session, member.id, day_start, day_end
+        ):
+            skipped += 1
             continue
         message = _message(member.full_name, entry["count"], entry["total"])
         status = "sent"
@@ -78,5 +90,5 @@ async def send_due_reminders(
             ),
         )
     return ReminderSummaryOut(
-        members_due=len(by_member), sent=sent, failed=failed
+        members_due=len(by_member), sent=sent, failed=failed, skipped=skipped
     )

@@ -3,11 +3,12 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dates import today_dhaka
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.modules.areas import repositories as area_repositories
 from app.modules.members import repositories
 from app.modules.members.models import AccountType, Member, MemberStatus
 from app.modules.settings import services as settings_services
+from app.modules.users.dependencies import user_can_access_area
 from app.modules.users.models import User, UserRole
 from app.modules.members.schemas import (
     MemberBalanceOut,
@@ -48,10 +49,14 @@ async def create_member(
     return await repositories.create_member(session, member)
 
 
-async def get_member(session: AsyncSession, member_id: int) -> Member:
+async def get_member(
+    session: AsyncSession, member_id: int, viewer: User | None = None
+) -> Member:
     member = await repositories.get_member_by_id(session, member_id)
     if member is None:
         raise NotFoundError("Member not found")
+    if viewer is not None and not user_can_access_area(viewer, member.area_id):
+        raise ForbiddenError("You do not cover this member's area")
     return member
 
 
@@ -74,6 +79,11 @@ async def list_members(
         if viewer is not None and viewer.role == UserRole.manager
         else None
     )
+    restrict_area_ids = (
+        list(viewer.area_ids)
+        if viewer is not None and viewer.role != UserRole.admin
+        else None
+    )
     return await repositories.list_members(
         session,
         search=search,
@@ -84,6 +94,7 @@ async def list_members(
         status=status,
         only_active=only_active,
         include_own_for=include_own_for,
+        restrict_area_ids=restrict_area_ids,
     )
 
 
@@ -159,9 +170,9 @@ async def change_account_type(
 
 
 async def get_balance(
-    session: AsyncSession, member_id: int
+    session: AsyncSession, member_id: int, viewer: User | None = None
 ) -> MemberBalanceOut:
-    await get_member(session, member_id)
+    await get_member(session, member_id, viewer=viewer)
     total, paid = await repositories.loan_balance(session, member_id)
     settings = await settings_services.get_settings(session)
     today = today_dhaka()

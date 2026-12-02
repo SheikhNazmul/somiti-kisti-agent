@@ -146,7 +146,7 @@ async def login_user(session: AsyncSession, email: str, password: str) -> str:
         or not verify_password(password, user.password_hash)
     ):
         raise UnauthorizedError(INVALID_CREDENTIALS_MESSAGE)
-    return create_access_token(user.id)
+    return create_access_token(user.id, user.token_version)
 
 
 async def create_user_with_role(
@@ -245,6 +245,9 @@ async def update_user(
         )
     if data.full_name is not None:
         user.full_name = data.full_name
+    if user.is_active and new_active is False:
+        # Deactivating the account kills every token it already holds.
+        user.token_version += 1
     user.role = new_role
     user.is_active = new_active
     user.area_id = new_area_ids[0] if areas else None
@@ -270,4 +273,6 @@ async def reset_password(
     ):
         raise ForbiddenError("You can only manage users you created")
     user.password_hash = hash_password(data.new_password)
+    # A password reset kills every token the account already holds.
+    user.token_version += 1
     return await repositories.update_user(session, user)

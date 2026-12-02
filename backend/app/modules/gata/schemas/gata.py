@@ -120,6 +120,9 @@ class GataPayoutHistoryOut(BaseModel):
     paid_by_name: str | None
     paid_by_role: str | None
     paid_on: date | None
+    candidate_ids: list[int] | None = None
+    candidate_names: list[str] = []
+    drawn_at: object | None = None
 
 
 class GataStatusOut(BaseModel):

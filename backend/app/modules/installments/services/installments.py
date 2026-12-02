@@ -4,22 +4,34 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dates import today_dhaka
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.modules.installments import repositories
-from app.modules.installments.models import Installment, PaymentMethod
+from app.modules.installments.models import (
+    Installment,
+    InstallmentPayment,
+    PaymentMethod,
+)
 from app.modules.loans import repositories as loan_repositories
 from app.modules.loans.models import LoanStatus
 from app.modules.settings import services as settings_services
-from app.modules.users.models import User
+from app.modules.members import repositories as member_repositories
+from app.modules.users.dependencies import user_can_access_area
+from app.modules.users.models import User, UserRole
 
 
 async def list_due(
     session: AsyncSession,
     on_date: date | None = None,
     area_id: int | None = None,
+    viewer: User | None = None,
 ) -> list[Installment]:
+    area_ids = (
+        list(viewer.area_ids)
+        if viewer is not None and viewer.role != UserRole.admin
+        else None
+    )
     rows = await repositories.list_due(
-        session, on_date or date.today(), area_id=area_id
+        session, on_date or today_dhaka(), area_id=area_id, area_ids=area_ids
     )
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
@@ -39,14 +51,36 @@ async def pay_installment(
     transaction_id: str | None = None,
     sender_number: str | None = None,
 ) -> Installment:
-    installment = await repositories.get_installment_by_id(
+    installment = await repositories.get_installment_for_update(
         session, installment_id
     )
     if installment is None:
         raise NotFoundError("Installment not found")
+    loan = await loan_repositories.get_loan_by_id(session, installment.loan_id)
+    member = (
+        await member_repositories.get_member_by_id(session, loan.member_id)
+        if loan is not None
+        else None
+    )
+    if member is None or not user_can_access_area(
+        current_user, member.area_id
+    ):
+        raise ForbiddenError("You do not cover this member's area")
     remaining = installment.amount_due - installment.amount_paid
     if amount > remaining:
         raise ConflictError("Payment is more than the amount due")
+    await repositories.add_payment(
+        session,
+        InstallmentPayment(
+            installment_id=installment.id,
+            amount=amount,
+            paid_on=today_dhaka(),
+            collected_by=current_user.id,
+            payment_method=payment_method,
+            transaction_id=transaction_id,
+            sender_number=sender_number,
+        ),
+    )
     installment.amount_paid += amount
     installment.collected_by = current_user.id
     installment.payment_method = payment_method
@@ -59,11 +93,43 @@ async def pay_installment(
         session, installment.loan_id
     )
     if unpaid == 0:
-        loan = await loan_repositories.get_loan_by_id(
-            session, installment.loan_id
-        )
         if loan is not None and loan.status == LoanStatus.active:
             loan.status = LoanStatus.closed
             await session.flush()
     await session.refresh(installment)
     return installment
+
+
+async def list_member_payments(
+    session: AsyncSession,
+    member_id: int,
+    viewer: User | None = None,
+) -> list[dict]:
+    """The member's per-payment ledger for the passbook pages. With a
+    viewer, the member's area must be one the viewer covers."""
+    from app.modules.members import services as member_services
+    from app.modules.users import repositories as user_repositories
+
+    await member_services.get_member(session, member_id, viewer=viewer)
+    rows = await repositories.list_payments_for_member(session, member_id)
+    out = []
+    for payment, number in rows:
+        collector = (
+            await user_repositories.get_user_by_id(
+                session, payment.collected_by
+            )
+            if payment.collected_by is not None
+            else None
+        )
+        out.append(
+            {
+                "installment_number": number,
+                "amount": payment.amount,
+                "paid_on": payment.paid_on,
+                "payment_method": payment.payment_method,
+                "transaction_id": payment.transaction_id,
+                "sender_number": payment.sender_number,
+                "collected_by_name": collector.full_name if collector else None,
+            }
+        )
+    return out

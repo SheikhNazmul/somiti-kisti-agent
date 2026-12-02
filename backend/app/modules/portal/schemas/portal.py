@@ -14,6 +14,7 @@ __all__ = [
     "PortalGroupOut",
     "PortalLogin",
     "PortalMeOut",
+    "PortalPaymentOut",
     "PortalSetPassword",
     "PortalWinningOut",
 ]
@@ -59,6 +60,18 @@ class PortalWinningOut(BaseModel):
     paid_on: date | None
 
 
+class PortalPaymentOut(BaseModel):
+    """One payment the member actually made — from the payment
+    ledger, so partial payments appear with their own date."""
+
+    installment_number: int
+    amount: Decimal
+    paid_on: date
+    payment_method: str
+    transaction_id: str | None
+    collected_by_name: str | None
+
+
 class PortalMeOut(BaseModel):
     """Everything the member's own passbook page shows — his data only."""
 
@@ -69,6 +82,7 @@ class PortalMeOut(BaseModel):
     due_installments: list[InstallmentOut]
     groups: list[PortalGroupOut]
     winnings: list[PortalWinningOut]
+    payments: list[PortalPaymentOut] = []
 
 
 class PortalAiAsk(BaseModel):

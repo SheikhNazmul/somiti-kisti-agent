@@ -5,6 +5,7 @@ from google.genai import types
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.dates import today_dhaka
 from app.core.errors import AppError
 from app.modules.areas import repositories as area_repositories
 from app.modules.gata import repositories as gata_repositories
@@ -174,9 +175,11 @@ async def _area_context(session: AsyncSession, area_id: int) -> dict:
     }
 
 
-async def _find_member(session: AsyncSession, args: dict[str, Any]) -> dict:
+async def _find_member(
+    session: AsyncSession, args: dict[str, Any], viewer=None
+) -> dict:
     members = await member_services.list_members(
-        session, search=str(args["search"]), limit=5
+        session, search=str(args["search"]), limit=5, viewer=viewer
     )
     results = []
     for member in members:
@@ -197,9 +200,11 @@ async def _find_member(session: AsyncSession, args: dict[str, Any]) -> dict:
 
 
 async def _get_member_balance(
-    session: AsyncSession, args: dict[str, Any]
+    session: AsyncSession, args: dict[str, Any], viewer=None
 ) -> dict:
-    balance = await member_services.get_balance(session, int(args["member_id"]))
+    balance = await member_services.get_balance(
+        session, int(args["member_id"]), viewer=viewer
+    )
     result = {
         "member_id": balance.member_id,
         "loan_total": str(balance.loan_total),
@@ -218,11 +223,13 @@ async def _get_member_balance(
 
 
 async def _list_due_installments(
-    session: AsyncSession, args: dict[str, Any]
+    session: AsyncSession, args: dict[str, Any], viewer=None
 ) -> dict:
     area_id = args.get("area_id")
     due = await installment_services.list_due(
-        session, area_id=int(area_id) if area_id is not None else None
+        session,
+        area_id=int(area_id) if area_id is not None else None,
+        viewer=viewer,
     )
     items = []
     context_cache: dict[int, dict] = {}
@@ -254,7 +261,9 @@ async def _list_due_installments(
     return {"total_due": len(due), "items": items}
 
 
-async def _list_gata_groups(session: AsyncSession, args: dict[str, Any]) -> dict:
+async def _list_gata_groups(
+    session: AsyncSession, args: dict[str, Any], viewer=None
+) -> dict:
     groups = await gata_services.list_groups(session)
     return {
         "groups": [
@@ -271,7 +280,9 @@ async def _list_gata_groups(session: AsyncSession, args: dict[str, Any]) -> dict
     }
 
 
-async def _get_gata_status(session: AsyncSession, args: dict[str, Any]) -> dict:
+async def _get_gata_status(
+    session: AsyncSession, args: dict[str, Any], viewer=None
+) -> dict:
     status = await gata_services.get_status(session, int(args["group_id"]))
     return {
         "group_id": status.group_id,
@@ -293,9 +304,9 @@ async def _search_knowledge(
 
 
 async def _get_collection_summary(
-    session: AsyncSession, args: dict[str, Any]
+    session: AsyncSession, args: dict[str, Any], viewer=None
 ) -> dict:
-    today = date.today()
+    today = today_dhaka()
     period = str(args.get("period") or "last_7_days")
     if period == "today":
         start = end = today
@@ -319,14 +330,28 @@ async def _get_collection_summary(
         # last_7_days, and the fallback for anything unrecognised.
         start = today - timedelta(days=6)
         end = today
-    installment_total, installment_count = (
-        await installment_repositories.sum_collected_between(
-            session, start, end
+    if viewer is not None and viewer.role != UserRole.admin:
+        # Staff below admin see only the money they collected
+        # themselves, never the whole somiti's totals.
+        installment_total, installment_count = (
+            await installment_repositories.sum_collected_by_user_between(
+                session, viewer.id, start, end
+            )
         )
-    )
-    gata_total, gata_count = await gata_repositories.sum_collected_between(
-        session, start, end
-    )
+        gata_total, gata_count = (
+            await gata_repositories.sum_collected_by_user_between(
+                session, viewer.id, start, end
+            )
+        )
+    else:
+        installment_total, installment_count = (
+            await installment_repositories.sum_collected_between(
+                session, start, end
+            )
+        )
+        gata_total, gata_count = (
+            await gata_repositories.sum_collected_between(session, start, end)
+        )
     return {
         "start_date": start.isoformat(),
         "end_date": end.isoformat(),
@@ -350,7 +375,10 @@ _HANDLERS = {
 
 
 async def execute_tool(
-    session: AsyncSession, name: str, args: dict[str, Any]
+    session: AsyncSession,
+    name: str,
+    args: dict[str, Any],
+    viewer=None,
 ) -> dict:
     """Run one tool call and return plain data for the model.
 
@@ -361,6 +389,6 @@ async def execute_tool(
     if handler is None:
         return {"error": f"Unknown tool: {name}"}
     try:
-        return await handler(session, args)
+        return await handler(session, args, viewer)
     except AppError as error:
         return {"error": error.message}

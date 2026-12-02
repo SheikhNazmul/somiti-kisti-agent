@@ -133,17 +133,12 @@ docker compose exec backend python -m scripts.ingest_knowledge
 | Role | Can do |
 |---|---|
 | `admin` | Everything: all reads and all writes (members, areas, loans, circles, payouts, rule-book ingest) |
-| `manager` | Read everything, collect installment and circle payments, use the AI chat — no creating or editing records |
+| `manager` | Read everything in his areas, propose new members (an admin approves), collect installment and gata payments, use the AI chat |
 | `collector` | Read, collect payments, use the AI chat |
 
-Demo accounts (seeded):
-
-| Account | Password | Role |
-|---|---|---|
-| `manager@somiti.local` | `manager123` | admin |
-| `supervisor@somiti.local` | `supervisor123` | manager |
-| `rahim@somiti.local` | `collector123` | collector |
-| `karim@somiti.local` | `collector123` | collector |
+Demo accounts are created only in a local run (`SEED_DEMO_DATA=true`).
+Their passwords are in `backend/scripts/data/users.json` and work only on
+your own machine. The live service has no demo accounts.
 
 Authentication: passwords are hashed with argon2. Login returns a JWT that
 expires after 60 minutes. On every request the server reads the user's
@@ -156,7 +151,7 @@ Login is an OAuth2 form post (not JSON):
 
 ```bash
 curl -X POST https://somiti-kisti-agent.onrender.com/api/v1/auth/login \
-  -d "username=manager@somiti.local&password=manager123"
+  -d "username=admin@somiti.local&password=manager123"
 ```
 
 Create a member (admin token required):

@@ -25,8 +25,15 @@ async def list_loans(
     status: LoanStatus | None = None,
     limit: int = 50,
     offset: int = 0,
+    area_ids: list[int] | None = None,
 ) -> list[Loan]:
     query = select(Loan)
+    if area_ids is not None:
+        from app.modules.members.models import Member
+
+        query = query.join(Member, Loan.member_id == Member.id).where(
+            Member.area_id.in_(area_ids)
+        )
     if member_id is not None:
         query = query.where(Loan.member_id == member_id)
     if status is not None:

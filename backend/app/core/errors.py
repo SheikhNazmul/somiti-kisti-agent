@@ -36,3 +36,9 @@ class ForbiddenError(AppError):
     status_code = 403
     code = "forbidden"
     default_message = "Forbidden"
+
+
+class TooManyRequestsError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    default_message = "Too many requests. Please wait a moment and try again."

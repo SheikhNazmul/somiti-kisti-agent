@@ -225,6 +225,7 @@ export const api = {
     due: (params) => request('/installments/due', { params }),
     // payload: { amount, payment_method, transaction_id?, sender_number? }
     pay: (id, payload) => request(`/installments/${id}/pay`, { method: 'POST', json: payload }),
+    memberPayments: (memberId) => request(`/installments/payments/member/${memberId}`),
   },
 
   collections: {
