@@ -8,6 +8,7 @@ from app.core.errors import (
     ForbiddenError,
     NotFoundError,
     UnauthorizedError,
+    ValidationError,
 )
 from app.core.security import (
     create_access_token,
@@ -253,7 +254,10 @@ async def change_password(
     """A staff member changes their own password: the old one must
     match, and every existing token dies with the change."""
     if not verify_password(old_password, user.password_hash):
-        raise UnauthorizedError("The current password is wrong")
+        # 400, not 401: the caller's token is fine — the frontend
+        # treats any 401 as a dead session and would log them out
+        # instead of showing this message.
+        raise ValidationError("The current password is wrong")
     user.password_hash = hash_password(new_password)
     user.token_version += 1
     await repositories.update_user(session, user)
