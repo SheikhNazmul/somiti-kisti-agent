@@ -56,21 +56,26 @@ export function readPaymentMethod(fd) {
 /* ------------ collect an installment (POST /installments/{id}/pay) ------------ */
 export function collectInstallmentDialog({ inst, member, loan }) {
   const remaining = toNumber(inst.amount_due) - toNumber(inst.amount_paid);
+  const feeDue = toNumber(inst.late_fee) || 0;
+  const totalDue = remaining + feeDue;
   const body = `
     <div class="mini-stat green">
       <div class="l">${esc(member ? member.full_name : `ঋণ #${inst.loan_id}`)} · কিস্তি নং ${esc(inst.number)}</div>
-      <div class="v">${money(remaining)}</div>
-      <div class="l">বাকি · নির্ধারিত তারিখ ${fmtDate(inst.due_date)}</div>
+      <div class="v">${money(totalDue)}</div>
+      <div class="l">মোট বাকি · নির্ধারিত তারিখ ${fmtDate(inst.due_date)}</div>
     </div>
     <dl class="kv">
       <dt>কিস্তির পরিমাণ</dt><dd>${money(inst.amount_due)}</dd>
       <dt>আগে জমা</dt><dd>${money(inst.amount_paid)}</dd>
+      <dt>কিস্তি বাকি</dt><dd>${money(remaining)}</dd>
+      ${feeDue > 0 ? `<dt>জরিমানা বাকি</dt><dd>${money(feeDue)}</dd>` : ''}
+      <dt>মোট</dt><dd><b>${money(totalDue)}</b></dd>
       ${loan ? `<dt>ঋণ</dt><dd>#${esc(loan.id)} · ${money(loan.total_payable)}</dd>` : ''}
     </dl>
     <label class="field">
       <span>জমার পরিমাণ (৳)</span>
-      <input class="input" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="${remaining}" value="${remaining}" required>
-      <small>বাকি টাকার চেয়ে বেশি নেওয়া যাবে না।</small>
+      <input class="input" name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="${totalDue}" value="${totalDue}" required>
+      <small>মোট বাকির চেয়ে বেশি নেওয়া যাবে না।${feeDue > 0 ? ' জমা আগে জরিমানায়, তারপর কিস্তিতে বসবে।' : ''}</small>
     </label>
     ${paymentMethodFields()}`;
   const m = openModal({
@@ -81,12 +86,41 @@ export function collectInstallmentDialog({ inst, member, loan }) {
     onSubmit: async (fd) => {
       const amount = String(fd.get('amount') || '').trim();
       const res = await api.installments.pay(inst.id, { amount, ...readPaymentMethod(fd) });
-      toast(`আদায় হয়েছে: ${money(amount)} · মোট জমা ${money(res.amount_paid)}`);
+      const feeTaken = Math.max(0, toNumber(res.late_fee_paid) - toNumber(inst.late_fee_paid));
+      toast(`আদায় হয়েছে: ${money(amount)} · মোট জমা ${money(res.amount_paid)}${feeTaken > 0 ? ` · জরিমানা ${money(feeTaken)} সহ` : ''}`);
       invalidate('loans');
       return res;
     },
   });
   wirePaymentMethod(m.el);
+  return m.done;
+}
+
+/* ------------ staff: change my own password ------------ */
+export function changePasswordDialog(onDone) {
+  const body = `
+    <label class="field">
+      <span>বর্তমান পাসওয়ার্ড</span>
+      <input class="input" name="old_password" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="field">
+      <span>নতুন পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</span>
+      <input class="input" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+      <small>বদলালে সব ডিভাইসে আবার লগইন করতে হবে।</small>
+    </label>`;
+  const m = openModal({
+    title: 'পাসওয়ার্ড বদলান',
+    body,
+    submitText: 'বদলান',
+    onSubmit: async (fd) => {
+      await api.auth.changePassword(
+        String(fd.get('old_password') || ''),
+        String(fd.get('new_password') || ''),
+      );
+      toast('পাসওয়ার্ড বদলানো হয়েছে — আবার লগইন করুন।');
+      if (onDone) onDone();
+    },
+  });
   return m.done;
 }
 

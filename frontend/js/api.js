@@ -181,6 +181,10 @@ export const api = {
       timeout: 30000,
     }),
     me: () => request('/auth/me', { retries: 3 }),
+    changePassword: (old_password, new_password) => request('/auth/change-password', {
+      method: 'POST',
+      json: { old_password, new_password },
+    }),
   },
 
   users: {

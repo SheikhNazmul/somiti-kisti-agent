@@ -8,6 +8,7 @@ import { renderMemberLogin } from './views/member-login.js';
 import { renderMyPassbook } from './views/my-passbook.js';
 import { renderLanding } from './views/landing.js';
 import { renderDashboard } from './views/dashboard.js';
+import { changePasswordDialog } from './actions.js';
 import { renderMembers } from './views/members.js';
 import { renderMemberDetail } from './views/member-detail.js';
 import { renderLoans } from './views/loans.js';
@@ -76,6 +77,7 @@ function mountShell() {
               <span class="badge b-green">${esc(label('role', u.role))}</span>
             </div>
           </div>
+          <button class="btn btn-ghost btn-block" data-chpw>${icon('lock', 18)} পাসওয়ার্ড বদলান</button>
           <button class="btn btn-ghost btn-block" data-logout>${icon('logout', 18)} লগআউট</button>
         </div>
       </aside>
@@ -97,6 +99,10 @@ function mountShell() {
   app.querySelectorAll('[data-logout]').forEach((b) => b.addEventListener('click', (e) => {
     e.preventDefault();
     logout();
+  }));
+  app.querySelectorAll('[data-chpw]').forEach((b) => b.addEventListener('click', (e) => {
+    e.preventDefault();
+    changePasswordDialog(() => logout());
   }));
   shellMounted = true;
 }
