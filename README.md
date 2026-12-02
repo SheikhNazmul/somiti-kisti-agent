@@ -151,7 +151,7 @@ Login is an OAuth2 form post (not JSON):
 
 ```bash
 curl -X POST https://somiti-kisti-agent.onrender.com/api/v1/auth/login \
-  -d "username=admin@somiti.local&password=manager123"
+  -d "username=admin@somiti.local&password=<password>"
 ```
 
 Create a member (admin token required):

@@ -1,7 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.dates import today_dhaka
+from datetime import datetime, time, timedelta
+
+from app.core.dates import DHAKA, today_dhaka
 from app.core.errors import ConflictError
 from app.integrations.sms import client as sms_client
 from app.modules.installments import services as installment_services
@@ -49,10 +51,6 @@ async def send_due_reminders(
         entry = by_member.setdefault(member_id, {"count": 0, "total": row.amount_due.__class__(0)})
         entry["count"] += 1
         entry["total"] += row.amount_due - row.amount_paid
-
-    from datetime import datetime, time, timedelta
-
-    from app.core.dates import DHAKA
 
     day_start = datetime.combine(today_dhaka(), time.min, tzinfo=DHAKA)
     day_end = day_start + timedelta(days=1)

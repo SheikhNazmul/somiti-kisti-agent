@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.installments.models import Installment
 from app.modules.loans.models import Loan, LoanStatus
+from app.modules.members.models import Member
 
 
 async def get_loans_by_ids(session: AsyncSession, loan_ids) -> dict[int, Loan]:
@@ -39,7 +40,6 @@ async def list_loans(
 ) -> list[Loan]:
     query = select(Loan)
     if area_ids is not None:
-        from app.modules.members.models import Member
 
         query = query.join(Member, Loan.member_id == Member.id).where(
             Member.area_id.in_(area_ids)

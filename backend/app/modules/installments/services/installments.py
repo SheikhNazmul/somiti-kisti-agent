@@ -12,6 +12,8 @@ from app.modules.installments.models import (
     PaymentMethod,
 )
 from app.modules.loans import repositories as loan_repositories
+from app.modules.members import services as member_services
+from app.modules.users import repositories as user_repositories
 from app.modules.loans.models import LoanStatus
 from app.modules.settings import services as settings_services
 from app.modules.members import repositories as member_repositories
@@ -116,9 +118,6 @@ async def list_member_payments(
 ) -> list[dict]:
     """The member's per-payment ledger for the passbook pages. With a
     viewer, the member's area must be one the viewer covers."""
-    from app.modules.members import services as member_services
-    from app.modules.users import repositories as user_repositories
-
     await member_services.get_member(session, member_id, viewer=viewer)
     rows = await repositories.list_payments_for_member(
         session, member_id, limit=limit, offset=offset

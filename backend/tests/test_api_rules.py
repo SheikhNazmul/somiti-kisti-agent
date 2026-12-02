@@ -361,6 +361,7 @@ async def test_manager_cannot_propose_member_outside_own_areas(
         )
         if response.status_code == 201:
             mine = candidate
+            manager_id = response.json()["id"]
             token = await login(
                 client, response.json()["email"], "password123"
             )
@@ -385,6 +386,12 @@ async def test_manager_cannot_propose_member_outside_own_areas(
     )
     assert inside.status_code == 201, inside.text
     assert inside.json()["status"] == "pending"
+    # Free the area's manager slot again for later runs of the suite.
+    await client.patch(
+        f"/users/{manager_id}",
+        headers=auth(owner_token),
+        json={"is_active": False},
+    )
 
 
 async def test_reminders_only_cover_the_managers_areas(
@@ -423,6 +430,7 @@ async def test_reminders_only_cover_the_managers_areas(
         )
         if response.status_code == 201:
             mine = candidate
+            manager_id = response.json()["id"]
             manager_token = await login(
                 client, response.json()["email"], "password123"
             )
@@ -449,6 +457,12 @@ async def test_reminders_only_cover_the_managers_areas(
     assert result.status_code == 200, result.text
     assert members["mine"]["phone"] in sent_to
     assert members["other"]["phone"] not in sent_to
+    # Free the area's manager slot again for later runs of the suite.
+    await client.patch(
+        f"/users/{manager_id}",
+        headers=auth(owner_token),
+        json={"is_active": False},
+    )
 
 
 # --- portal separation ------------------------------------------------
