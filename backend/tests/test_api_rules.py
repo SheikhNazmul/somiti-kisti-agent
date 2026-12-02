@@ -647,10 +647,36 @@ async def test_late_fee_is_stored_collected_first_and_never_vanishes(
     assert settings.status_code == 200, settings.text
     try:
         row = await _due_row(client, admin_token, loan["id"])
-        # Assessed once and stored; the due list shows what is owed.
-        assert float(row["late_fee_charged"]) == 100.0
+        # A read shows the fee but stores nothing...
         assert float(row["late_fee"]) == 100.0
-        # The fee survives a settings change (it is frozen).
+        assert row["late_fee_charged"] is None
+        # ...so after a settings change the read follows the new rule.
+        await client.put(
+            "/settings",
+            headers=auth(admin_token),
+            json={"late_fee_value": 500},
+        )
+        row = await _due_row(client, admin_token, loan["id"])
+        assert float(row["late_fee"]) == 500.0
+        assert row["late_fee_charged"] is None
+        await client.put(
+            "/settings",
+            headers=auth(admin_token),
+            json={"late_fee_value": 100},
+        )
+        # Paying 150 freezes the fee at 100 and collects it first:
+        # 100 clears the fee, 50 pays principal.
+        row = await _due_row(client, admin_token, loan["id"])
+        pay = await client.post(
+            f"/installments/{row['id']}/pay",
+            headers=auth(admin_token),
+            json={"amount": 150},
+        )
+        assert pay.status_code == 200, pay.text
+        assert float(pay.json()["late_fee_charged"]) == 100.0
+        assert float(pay.json()["late_fee_paid"]) == 100.0
+        assert float(pay.json()["amount_paid"]) == 50.0
+        # The frozen fee ignores later settings changes...
         await client.put(
             "/settings",
             headers=auth(admin_token),
@@ -658,22 +684,13 @@ async def test_late_fee_is_stored_collected_first_and_never_vanishes(
         )
         row = await _due_row(client, admin_token, loan["id"])
         assert float(row["late_fee_charged"]) == 100.0
-        # Paying 150: 100 clears the fee first, 50 pays principal.
-        pay = await client.post(
-            f"/installments/{row['id']}/pay",
-            headers=auth(admin_token),
-            json={"amount": 150},
-        )
-        assert pay.status_code == 200, pay.text
-        assert float(pay.json()["late_fee_paid"]) == 100.0
-        assert float(pay.json()["amount_paid"]) == 50.0
-        # Balance reports the second installment's fee, not the paid one.
+        # ...while installment 2 is still unassessed, so the balance
+        # shows its fee at the current rule (500), and #1's is paid.
         balance = await client.get(
             f"/members/{member['id']}/balance", headers=auth(admin_token)
         )
-        assert float(balance.json()["late_fee_total"]) == 100.0
+        assert float(balance.json()["late_fee_total"]) == 500.0
         # Overpaying beyond principal + fee is still refused.
-        row = await _due_row(client, admin_token, loan["id"])
         over = await client.post(
             f"/installments/{row['id']}/pay",
             headers=auth(admin_token),
@@ -690,6 +707,7 @@ async def test_late_fee_is_stored_collected_first_and_never_vanishes(
                 "late_fee_after_days": 7,
             },
         )
+
 
 
 async def test_loan_and_member_with_payments_cannot_be_deleted(
@@ -804,13 +822,17 @@ async def test_staff_can_change_their_own_password(client):
     from conftest import ADMIN_EMAIL, ADMIN_PASSWORD, login
 
     token = await login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
-    # A wrong current password is refused.
+    # A wrong current password is a 400 (not 401: the token is
+    # fine, and the frontend reads any 401 as a dead session), and
+    # the session survives it.
     response = await client.post(
         "/auth/change-password",
         headers=auth(token),
         json={"old_password": "not-the-password", "new_password": "newpass456"},
     )
-    assert response.status_code == 401, response.text
+    assert response.status_code == 400, response.text
+    response = await client.get("/auth/me", headers=auth(token))
+    assert response.status_code == 200, response.text
     # The right one works...
     response = await client.post(
         "/auth/change-password",
@@ -835,3 +857,43 @@ async def test_staff_can_change_their_own_password(client):
         json={"old_password": "newpass456", "new_password": ADMIN_PASSWORD},
     )
     assert response.status_code == 204, response.text
+
+
+async def test_member_wrong_old_password_is_400_and_token_survives(
+    client, admin_token
+):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    response = await client.post(
+        "/portal/set-password",
+        json={
+            "phone": member["phone"],
+            "nid_last4": "4321",
+            "new_password": "memberpass1",
+        },
+    )
+    assert response.status_code == 204, response.text
+    response = await client.post(
+        "/portal/login",
+        json={"phone": member["phone"], "password": "memberpass1"},
+    )
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    # Wrong current password: 400, and the member stays logged in.
+    response = await client.post(
+        "/portal/change-password",
+        headers=auth(token),
+        json={"old_password": "not-it", "new_password": "memberpass2"},
+    )
+    assert response.status_code == 400, response.text
+    response = await client.get("/portal/me", headers=auth(token))
+    assert response.status_code == 200, response.text
+    # The right one works and revokes the old token as before.
+    response = await client.post(
+        "/portal/change-password",
+        headers=auth(token),
+        json={"old_password": "memberpass1", "new_password": "memberpass2"},
+    )
+    assert response.status_code == 204, response.text
+    response = await client.get("/portal/me", headers=auth(token))
+    assert response.status_code == 401, response.text
