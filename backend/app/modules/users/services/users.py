@@ -20,7 +20,6 @@ from app.modules.users.models import User, UserRole
 from app.modules.users.schemas import (
     PasswordReset,
     UserCreate,
-    UserRegister,
     UserUpdate,
 )
 
@@ -122,20 +121,6 @@ async def _validate_supervisor(
 def _is_owner(user: User) -> bool:
     """The owner is the signed-in user whose email matches OWNER_EMAIL."""
     return user.email.lower() == get_settings().OWNER_EMAIL.lower()
-
-
-async def register_user(session: AsyncSession, data: UserRegister) -> User:
-    email = str(data.email).lower()
-    existing = await repositories.get_user_by_email(session, email)
-    if existing is not None:
-        raise ConflictError("Email already registered")
-    user = User(
-        email=email,
-        password_hash=hash_password(data.password),
-        full_name=data.full_name,
-        role=UserRole.collector,
-    )
-    return await repositories.create_user(session, user)
 
 
 async def login_user(session: AsyncSession, email: str, password: str) -> str:

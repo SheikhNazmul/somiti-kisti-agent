@@ -52,6 +52,18 @@ async def make_member(client, token, area_id, account_type="both"):
 # --- role rules -----------------------------------------------------
 
 
+async def test_public_register_is_removed(client):
+    r = await client.post(
+        "/auth/register",
+        json={
+            "email": "newperson@example.com",
+            "password": "password123",
+            "full_name": "New Person",
+        },
+    )
+    assert r.status_code in (404, 405)
+
+
 async def test_collector_cannot_create_user(client):
     token = await login(client, COLLECTOR_EMAIL, COLLECTOR_PASSWORD)
     response = await client.post(

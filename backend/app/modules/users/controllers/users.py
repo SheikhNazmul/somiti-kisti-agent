@@ -13,20 +13,10 @@ from app.modules.users.schemas import (
     TokenOut,
     UserCreate,
     UserOut,
-    UserRegister,
     UserUpdate,
 )
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-@auth_router.post(
-    "/register",
-    response_model=UserOut,
-    status_code=status.HTTP_201_CREATED,
-)
-async def register(data: UserRegister, session: SessionDep) -> User:
-    return await services.register_user(session, data)
 
 
 @auth_router.post("/login", response_model=TokenOut)
