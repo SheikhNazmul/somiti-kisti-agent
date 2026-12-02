@@ -10,6 +10,7 @@ from app.modules.users import services
 from app.modules.users.dependencies import AdminUser, CurrentUser
 from app.modules.users.models import User
 from app.modules.users.schemas import (
+    ChangePasswordIn,
     PasswordReset,
     TokenOut,
     UserCreate,
@@ -28,6 +29,10 @@ login_email_limiter = RateLimiter(
 login_ip_limiter = RateLimiter(
     20, 60.0, "Too many login attempts. Please wait a moment."
 )
+change_password_limiter = RateLimiter(
+    5, 900.0, "Too many password change attempts. "
+    "Please wait a few minutes and try again."
+)
 
 
 @auth_router.post("/login", response_model=TokenOut)
@@ -44,6 +49,20 @@ async def login(
     )
     login_email_limiter.reset(email_key)
     return TokenOut(access_token=access_token)
+
+
+@auth_router.post(
+    "/change-password", status_code=status.HTTP_204_NO_CONTENT
+)
+async def change_password(
+    data: ChangePasswordIn,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> None:
+    change_password_limiter.hit(str(current_user.id))
+    await services.change_password(
+        session, current_user, data.old_password, data.new_password
+    )
 
 
 @auth_router.get("/me", response_model=UserOut)

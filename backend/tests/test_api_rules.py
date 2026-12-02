@@ -798,3 +798,40 @@ async def test_database_allows_only_one_active_loan_per_member(
             raised = True
             await session.rollback()
     assert raised, "the one-active-loan index did not fire"
+
+
+async def test_staff_can_change_their_own_password(client):
+    from conftest import ADMIN_EMAIL, ADMIN_PASSWORD, login
+
+    token = await login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    # A wrong current password is refused.
+    response = await client.post(
+        "/auth/change-password",
+        headers=auth(token),
+        json={"old_password": "not-the-password", "new_password": "newpass456"},
+    )
+    assert response.status_code == 401, response.text
+    # The right one works...
+    response = await client.post(
+        "/auth/change-password",
+        headers=auth(token),
+        json={"old_password": ADMIN_PASSWORD, "new_password": "newpass456"},
+    )
+    assert response.status_code == 204, response.text
+    # ...the old token dies with the change...
+    response = await client.get("/auth/me", headers=auth(token))
+    assert response.status_code == 401, response.text
+    # ...the old password no longer logs in...
+    response = await client.post(
+        "/auth/login",
+        data={"username": ADMIN_EMAIL, "password": ADMIN_PASSWORD},
+    )
+    assert response.status_code == 401, response.text
+    # ...and the new one does. Then change it back for other runs.
+    token = await login(client, ADMIN_EMAIL, "newpass456")
+    response = await client.post(
+        "/auth/change-password",
+        headers=auth(token),
+        json={"old_password": "newpass456", "new_password": ADMIN_PASSWORD},
+    )
+    assert response.status_code == 204, response.text
