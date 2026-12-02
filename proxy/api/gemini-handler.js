@@ -14,6 +14,7 @@ export default async function handler(req, res) {
     const url = new URL(req.url, "http://localhost");
     const path = "/" + (url.searchParams.get("__path") || "");
     url.searchParams.delete("__path");
+    url.searchParams.delete("path");
     const query = url.searchParams.toString();
     const target = GOOGLE + path + (query ? "?" + query : "");
     const chunks = [];
