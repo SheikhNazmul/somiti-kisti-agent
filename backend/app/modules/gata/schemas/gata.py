@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -122,7 +122,7 @@ class GataPayoutHistoryOut(BaseModel):
     paid_on: date | None
     candidate_ids: list[int] | None = None
     candidate_names: list[str] = []
-    drawn_at: object | None = None
+    drawn_at: datetime | None = None
 
 
 class GataStatusOut(BaseModel):

@@ -265,10 +265,21 @@ async def list_payout_history(
         (m for m in members if m.has_won and m.won_round is not None),
         key=lambda m: m.won_round,
     )
+    # One query for every member this history names (winners and draw
+    # candidates) and one for everyone who paid a round out — instead
+    # of a query per round and per candidate.
+    member_ids = {m.member_id for m in won}
+    for payout_row in payouts.values():
+        member_ids.update(payout_row.candidate_ids or [])
+    members_by_id = await member_repositories.get_members_by_ids(
+        session, member_ids
+    )
+    giver_ids = {
+        row.paid_by for row in payouts.values() if row.paid_by is not None
+    }
+    givers = await user_repositories.get_users_by_ids(session, giver_ids)
     for gata_member in won:
-        member = await member_repositories.get_member_by_id(
-            session, gata_member.member_id
-        )
+        member = members_by_id.get(gata_member.member_id)
         row = payouts.get(gata_member.won_round)
         if row is None:
             history.append(
@@ -286,15 +297,11 @@ async def list_payout_history(
                 )
             )
             continue
-        giver = (
-            await user_repositories.get_user_by_id(session, row.paid_by)
-            if row.paid_by is not None
-            else None
-        )
-        candidate_names = []
-        for cid in row.candidate_ids or []:
-            cm = await member_repositories.get_member_by_id(session, cid)
-            candidate_names.append(cm.full_name if cm else str(cid))
+        giver = givers.get(row.paid_by) if row.paid_by is not None else None
+        candidate_names = [
+            members_by_id[cid].full_name if cid in members_by_id else str(cid)
+            for cid in row.candidate_ids or []
+        ]
         history.append(
             GataPayoutHistoryOut(
                 round_number=row.round_number,

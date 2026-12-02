@@ -16,6 +16,18 @@ async def get_member_by_id(
     return await session.get(Member, member_id)
 
 
+async def get_members_by_ids(
+    session: AsyncSession, member_ids
+) -> dict[int, Member]:
+    """Many members in one query, keyed by id — the batch form of
+    get_member_by_id, for lists that would otherwise query per row."""
+    ids = set(member_ids)
+    if not ids:
+        return {}
+    result = await session.execute(select(Member).where(Member.id.in_(ids)))
+    return {member.id: member for member in result.scalars().all()}
+
+
 async def get_member_by_phone(
     session: AsyncSession, phone: str
 ) -> Member | None:

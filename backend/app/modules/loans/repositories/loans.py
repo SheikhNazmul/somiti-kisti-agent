@@ -5,6 +5,16 @@ from app.modules.installments.models import Installment
 from app.modules.loans.models import Loan, LoanStatus
 
 
+async def get_loans_by_ids(session: AsyncSession, loan_ids) -> dict[int, Loan]:
+    """Many loans in one query, keyed by id — the batch form of
+    get_loan_by_id, for lists that would otherwise query per row."""
+    ids = set(loan_ids)
+    if not ids:
+        return {}
+    result = await session.execute(select(Loan).where(Loan.id.in_(ids)))
+    return {loan.id: loan for loan in result.scalars().all()}
+
+
 async def get_loan_by_id(session: AsyncSession, loan_id: int) -> Loan | None:
     return await session.get(Loan, loan_id)
 

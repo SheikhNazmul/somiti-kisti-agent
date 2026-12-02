@@ -56,11 +56,14 @@ async def send_due_reminders(
 
     day_start = datetime.combine(today_dhaka(), time.min, tzinfo=DHAKA)
     day_end = day_start + timedelta(days=1)
+    members_by_id = await member_repositories.get_members_by_ids(
+        session, list(by_member)
+    )
     sent = 0
     failed = 0
     skipped = 0
     for member_id, entry in by_member.items():
-        member = await member_repositories.get_member_by_id(session, member_id)
+        member = members_by_id.get(member_id)
         if member is None:
             continue
         if await repositories.has_sent_in_window(

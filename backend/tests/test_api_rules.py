@@ -343,20 +343,30 @@ async def test_manager_cannot_propose_member_outside_own_areas(
     from conftest import unique_phone
 
     areas = await _area_ids(client, admin_token)
-    mine, other = areas[0], areas[1]
-    response = await client.post(
-        "/users",
-        headers=auth(owner_token),
-        json={
-            "email": f"{unique('mgr')}@example.com",
-            "password": "password123",
-            "full_name": "One Area Manager",
-            "role": "manager",
-            "area_ids": [mine],
-        },
-    )
-    assert response.status_code == 201, response.text
-    token = await login(client, response.json()["email"], "password123")
+    # Put the manager on whichever area is still manager-free (the
+    # seed and other tests may already have taken the first ones).
+    token = None
+    mine = None
+    for candidate in areas:
+        response = await client.post(
+            "/users",
+            headers=auth(owner_token),
+            json={
+                "email": f"{unique('mgr')}@example.com",
+                "password": "password123",
+                "full_name": "One Area Manager",
+                "role": "manager",
+                "area_ids": [candidate],
+            },
+        )
+        if response.status_code == 201:
+            mine = candidate
+            token = await login(
+                client, response.json()["email"], "password123"
+            )
+            break
+    assert mine is not None and token is not None
+    other = next(area_id for area_id in areas if area_id != mine)
     body = {
         "full_name": "Proposed Member",
         "phone": unique_phone(),

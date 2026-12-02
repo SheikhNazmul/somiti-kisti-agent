@@ -164,10 +164,14 @@ async def create_user_with_role(
     user.areas = areas
     return await repositories.create_user(session, user)
 
-async def list_users(session: AsyncSession, actor: User) -> list[User]:
+async def list_users(
+    session: AsyncSession, actor: User, limit: int = 100, offset: int = 0
+) -> list[User]:
     if _is_owner(actor):
-        return await repositories.list_users(session)
-    return await repositories.list_users_created_by(session, actor.id)
+        return await repositories.list_users(session, limit=limit, offset=offset)
+    return await repositories.list_users_created_by(
+        session, actor.id, limit=limit, offset=offset
+    )
 
 async def update_user(
     session: AsyncSession,

@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Query, Depends, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.rate_limit import RateLimiter, client_ip
@@ -64,8 +64,13 @@ async def create_user(
 
 
 @users_router.get("", response_model=list[UserOut])
-async def list_users(session: SessionDep, admin: AdminUser):
-    return await services.list_users(session, admin)
+async def list_users(
+    session: SessionDep,
+    admin: AdminUser,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return await services.list_users(session, admin, limit=limit, offset=offset)
 
 
 @users_router.patch("/{user_id}", response_model=UserOut)

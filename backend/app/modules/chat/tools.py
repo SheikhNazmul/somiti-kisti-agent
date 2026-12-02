@@ -14,6 +14,7 @@ from app.modules.installments import repositories as installment_repositories
 from app.modules.installments import services as installment_services
 from app.modules.knowledge import services as knowledge_services
 from app.modules.loans import repositories as loan_repositories
+from app.modules.members import repositories as member_repositories
 from app.modules.members import services as member_services
 from app.modules.users import repositories as user_repositories
 from app.modules.users.models import User, UserRole, user_areas
@@ -231,15 +232,21 @@ async def _list_due_installments(
         area_id=int(area_id) if area_id is not None else None,
         viewer=viewer,
     )
+    top = due[:10]
+    loans = await loan_repositories.get_loans_by_ids(
+        session, [row.loan_id for row in top]
+    )
+    members_by_id = await member_repositories.get_members_by_ids(
+        session,
+        [loan.member_id for loan in loans.values() if loan is not None],
+    )
     items = []
     context_cache: dict[int, dict] = {}
-    for installment in due[:10]:
-        loan = await loan_repositories.get_loan_by_id(
-            session, installment.loan_id
-        )
+    for installment in top:
+        loan = loans.get(installment.loan_id)
         member = None
         if loan is not None:
-            member = await member_services.get_member(session, loan.member_id)
+            member = members_by_id.get(loan.member_id)
         context = {"area_name": None, "collectors": []}
         if member is not None:
             if member.area_id not in context_cache:
