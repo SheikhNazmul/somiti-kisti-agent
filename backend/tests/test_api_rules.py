@@ -52,6 +52,43 @@ async def make_member(client, token, area_id, account_type="both"):
 # --- role rules -----------------------------------------------------
 
 
+async def test_staff_login_rate_limited(client):
+    email = f"{unique('brute')}@example.com"
+    for _ in range(5):
+        r = await client.post(
+            "/auth/login", data={"username": email, "password": "wrong-pass"}
+        )
+        assert r.status_code == 401
+    r = await client.post(
+        "/auth/login", data={"username": email, "password": "wrong-pass"}
+    )
+    assert r.status_code == 429
+
+
+async def test_set_password_rate_limited(client, admin_token):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0], "both")
+    for _ in range(5):
+        r = await client.post(
+            "/portal/set-password",
+            json={
+                "phone": member["phone"],
+                "nid_last4": "0000",
+                "new_password": "whatever123",
+            },
+        )
+        assert r.status_code == 401
+    r = await client.post(
+        "/portal/set-password",
+        json={
+            "phone": member["phone"],
+            "nid_last4": "0000",
+            "new_password": "whatever123",
+        },
+    )
+    assert r.status_code == 429
+
+
 async def test_public_register_is_removed(client):
     r = await client.post(
         "/auth/register",

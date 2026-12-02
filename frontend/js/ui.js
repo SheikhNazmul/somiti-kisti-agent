@@ -192,6 +192,7 @@ export function errorText(err) {
       : 'সার্ভারে পৌঁছানো যাচ্ছে না। ইন্টারনেট সংযোগ দেখুন।';
   }
   if (status === 502 || status === 503 || status === 504) return 'সার্ভার জাগছে, একটু অপেক্ষা করে আবার চেষ্টা করুন…';
+  if (status === 429 || (err.data && err.data.error === 'rate_limited')) return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।';
   if (status === 401) return 'সেশন শেষ হয়েছে, আবার লগইন করুন।';
   if (status === 403) return 'এই কাজের অনুমতি আপনার নেই।';
   if (status === 422) {

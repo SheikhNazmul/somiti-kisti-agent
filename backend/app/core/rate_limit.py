@@ -15,6 +15,16 @@ from app.core.errors import TooManyRequestsError
 _REGISTRY: list["RateLimiter"] = []
 
 
+def client_ip(request) -> str:
+    """The caller's IP. The site is reached through proxies (the
+    frontend hosts forward to this service), so request.client is the
+    proxy — the first X-Forwarded-For value is the real caller."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
 def clear_all_limiters() -> None:
     """Forget every counted hit. Tests call this between cases."""
     for limiter in _REGISTRY:

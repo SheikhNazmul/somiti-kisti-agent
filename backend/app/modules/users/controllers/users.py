@@ -1,9 +1,10 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
+from app.core.rate_limit import RateLimiter, client_ip
 from app.db.session import SessionDep
 from app.modules.users import services
 from app.modules.users.dependencies import AdminUser, CurrentUser
@@ -18,15 +19,30 @@ from app.modules.users.schemas import (
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Brute-force guards for the staff login: few attempts per email,
+# a looser cap per IP (one office can share an IP legitimately).
+login_email_limiter = RateLimiter(
+    5, 900.0, "Too many login attempts for this email. "
+    "Please wait a few minutes and try again."
+)
+login_ip_limiter = RateLimiter(
+    20, 60.0, "Too many login attempts. Please wait a moment."
+)
+
 
 @auth_router.post("/login", response_model=TokenOut)
 async def login(
+    request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     session: SessionDep,
 ) -> TokenOut:
+    login_ip_limiter.hit(client_ip(request))
+    email_key = form.username.lower()
+    login_email_limiter.hit(email_key)
     access_token = await services.login_user(
         session, form.username, form.password
     )
+    login_email_limiter.reset(email_key)
     return TokenOut(access_token=access_token)
 
 
