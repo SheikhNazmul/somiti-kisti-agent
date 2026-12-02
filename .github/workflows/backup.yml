@@ -1,0 +1,32 @@
+name: Daily database backup
+
+# Dumps the production database every day and keeps the dump as a
+# build artifact for 30 days. Needs one repository secret:
+#   DATABASE_URL — the database's EXTERNAL connection string
+#   (Render dashboard -> somiti-db -> Connect -> External), with
+#   ?sslmode=require at the end.
+on:
+  schedule:
+    - cron: "0 20 * * *" # 02:00 Asia/Dhaka
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "The DATABASE_URL secret is not set — see the comment at the top of this file."
+            exit 1
+          fi
+          docker run --rm -e DATABASE_URL postgres:18 sh -c 'pg_dump "$DATABASE_URL" --no-owner --no-privileges' | gzip > backup.sql.gz
+          ls -lh backup.sql.gz
+      - name: Keep the dump for 30 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup.sql.gz
+          retention-days: 30
