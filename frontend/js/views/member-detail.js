@@ -50,7 +50,7 @@ export async function renderMemberDetail(view, params, isCurrent) {
         </div>
         <dl class="kv" style="margin-top:20px">
           <dt>ফোন</dt><dd>${esc(member.phone)}</dd>
-          <dt>NID (শেষ ৪)</dt><dd>${esc(member.nid_last4)}</dd>
+          ${member.nid_last4 ? `<dt>NID (শেষ ৪)</dt><dd>${esc(member.nid_last4)}</dd>` : ''}
           <dt>এলাকা</dt><dd>${esc(area ? area.name : `#${member.area_id}`)}</dd>
           <dt>আদায়ের দিন</dt><dd>${esc(area ? label('day', area.collection_day) : '—')}</dd>
           <dt>যোগদান</dt><dd>${esc(fmtDate(member.joined_on))}</dd>

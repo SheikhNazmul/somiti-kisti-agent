@@ -95,7 +95,7 @@ async def payout(
     group_id: int,
     data: GataPayoutCreate,
     session: SessionDep,
-    staff: AdminOrManagerUser,
+    staff: AdminUser,
 ) -> GataPayoutOut:
     return await services.payout(session, group_id, data, staff)
 

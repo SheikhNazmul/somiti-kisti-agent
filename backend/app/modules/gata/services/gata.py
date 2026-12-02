@@ -194,12 +194,15 @@ async def payout(
     paid_ids = {p.member_id for p in payments}
     unpaid = [m for m in members if m.member_id not in paid_ids]
     if unpaid:
-        names = []
-        for gata_member in unpaid:
-            member = await member_repositories.get_member_by_id(
-                session, gata_member.member_id
-            )
-            names.append(member.full_name if member else str(gata_member.member_id))
+        unpaid_by_id = await member_repositories.get_members_by_ids(
+            session, [m.member_id for m in unpaid]
+        )
+        names = [
+            unpaid_by_id[m.member_id].full_name
+            if m.member_id in unpaid_by_id
+            else str(m.member_id)
+            for m in unpaid
+        ]
         raise ConflictError(
             f"Cannot pay out round {round_now}: "
             f"these members have not paid: {', '.join(names)}"
@@ -265,10 +268,21 @@ async def list_payout_history(
         (m for m in members if m.has_won and m.won_round is not None),
         key=lambda m: m.won_round,
     )
+    # One query for every member this history names (winners and draw
+    # candidates) and one for everyone who paid a round out — instead
+    # of a query per round and per candidate.
+    member_ids = {m.member_id for m in won}
+    for payout_row in payouts.values():
+        member_ids.update(payout_row.candidate_ids or [])
+    members_by_id = await member_repositories.get_members_by_ids(
+        session, member_ids
+    )
+    giver_ids = {
+        row.paid_by for row in payouts.values() if row.paid_by is not None
+    }
+    givers = await user_repositories.get_users_by_ids(session, giver_ids)
     for gata_member in won:
-        member = await member_repositories.get_member_by_id(
-            session, gata_member.member_id
-        )
+        member = members_by_id.get(gata_member.member_id)
         row = payouts.get(gata_member.won_round)
         if row is None:
             history.append(
@@ -286,15 +300,11 @@ async def list_payout_history(
                 )
             )
             continue
-        giver = (
-            await user_repositories.get_user_by_id(session, row.paid_by)
-            if row.paid_by is not None
-            else None
-        )
-        candidate_names = []
-        for cid in row.candidate_ids or []:
-            cm = await member_repositories.get_member_by_id(session, cid)
-            candidate_names.append(cm.full_name if cm else str(cid))
+        giver = givers.get(row.paid_by) if row.paid_by is not None else None
+        candidate_names = [
+            members_by_id[cid].full_name if cid in members_by_id else str(cid)
+            for cid in row.candidate_ids or []
+        ]
         history.append(
             GataPayoutHistoryOut(
                 round_number=row.round_number,
@@ -330,13 +340,14 @@ async def get_status(
     )
     paid_ids = {p.member_id for p in payments}
     unpaid = [m for m in members if m.member_id not in paid_ids]
-    unpaid_names = []
-    for gata_member in unpaid:
-        member = await member_repositories.get_member_by_id(
-            session, gata_member.member_id
-        )
-        if member is not None:
-            unpaid_names.append(member.full_name)
+    unpaid_by_id = await member_repositories.get_members_by_ids(
+        session, [m.member_id for m in unpaid]
+    )
+    unpaid_names = [
+        unpaid_by_id[m.member_id].full_name
+        for m in unpaid
+        if m.member_id in unpaid_by_id
+    ]
     return GataStatusOut(
         group_id=group.id,
         status=group.status,

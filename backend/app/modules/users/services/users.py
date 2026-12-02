@@ -20,7 +20,6 @@ from app.modules.users.models import User, UserRole
 from app.modules.users.schemas import (
     PasswordReset,
     UserCreate,
-    UserRegister,
     UserUpdate,
 )
 
@@ -124,20 +123,6 @@ def _is_owner(user: User) -> bool:
     return user.email.lower() == get_settings().OWNER_EMAIL.lower()
 
 
-async def register_user(session: AsyncSession, data: UserRegister) -> User:
-    email = str(data.email).lower()
-    existing = await repositories.get_user_by_email(session, email)
-    if existing is not None:
-        raise ConflictError("Email already registered")
-    user = User(
-        email=email,
-        password_hash=hash_password(data.password),
-        full_name=data.full_name,
-        role=UserRole.collector,
-    )
-    return await repositories.create_user(session, user)
-
-
 async def login_user(session: AsyncSession, email: str, password: str) -> str:
     user = await repositories.get_user_by_email(session, email.lower())
     if (
@@ -179,10 +164,14 @@ async def create_user_with_role(
     user.areas = areas
     return await repositories.create_user(session, user)
 
-async def list_users(session: AsyncSession, actor: User) -> list[User]:
+async def list_users(
+    session: AsyncSession, actor: User, limit: int = 100, offset: int = 0
+) -> list[User]:
     if _is_owner(actor):
-        return await repositories.list_users(session)
-    return await repositories.list_users_created_by(session, actor.id)
+        return await repositories.list_users(session, limit=limit, offset=offset)
+    return await repositories.list_users_created_by(
+        session, actor.id, limit=limit, offset=offset
+    )
 
 async def update_user(
     session: AsyncSession,

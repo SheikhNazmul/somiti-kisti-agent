@@ -1,3 +1,4 @@
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.reminders.models import SmsLog
@@ -16,7 +17,6 @@ async def has_sent_in_window(
 ) -> bool:
     """True when a reminder SMS already went to this member inside the
     [start, end) window — the same-day duplicate guard."""
-    from sqlalchemy import select
 
     result = await session.execute(
         select(SmsLog.id)

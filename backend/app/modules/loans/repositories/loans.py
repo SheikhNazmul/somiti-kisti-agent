@@ -3,6 +3,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.installments.models import Installment
 from app.modules.loans.models import Loan, LoanStatus
+from app.modules.members.models import Member
+
+
+async def get_loans_by_ids(session: AsyncSession, loan_ids) -> dict[int, Loan]:
+    """Many loans in one query, keyed by id — the batch form of
+    get_loan_by_id, for lists that would otherwise query per row."""
+    ids = set(loan_ids)
+    if not ids:
+        return {}
+    result = await session.execute(select(Loan).where(Loan.id.in_(ids)))
+    return {loan.id: loan for loan in result.scalars().all()}
 
 
 async def get_loan_by_id(session: AsyncSession, loan_id: int) -> Loan | None:
@@ -29,7 +40,6 @@ async def list_loans(
 ) -> list[Loan]:
     query = select(Loan)
     if area_ids is not None:
-        from app.modules.members.models import Member
 
         query = query.join(Member, Loan.member_id == Member.id).where(
             Member.area_id.in_(area_ids)

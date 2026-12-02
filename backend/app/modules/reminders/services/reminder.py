@@ -1,7 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.dates import today_dhaka
+from datetime import datetime, time, timedelta
+
+from app.core.dates import DHAKA, today_dhaka
 from app.core.errors import ConflictError
 from app.integrations.sms import client as sms_client
 from app.modules.installments import services as installment_services
@@ -35,7 +37,7 @@ async def send_due_reminders(
             "SMS_SENDER_ID first."
         )
     due = await installment_services.list_due(
-        session, on_date=today_dhaka()
+        session, on_date=today_dhaka(), viewer=staff
     )
     by_member: dict[int, dict] = {}
     loans: dict[int, int] = {}
@@ -50,17 +52,16 @@ async def send_due_reminders(
         entry["count"] += 1
         entry["total"] += row.amount_due - row.amount_paid
 
-    from datetime import datetime, time, timedelta
-
-    from app.core.dates import DHAKA
-
     day_start = datetime.combine(today_dhaka(), time.min, tzinfo=DHAKA)
     day_end = day_start + timedelta(days=1)
+    members_by_id = await member_repositories.get_members_by_ids(
+        session, list(by_member)
+    )
     sent = 0
     failed = 0
     skipped = 0
     for member_id, entry in by_member.items():
-        member = await member_repositories.get_member_by_id(session, member_id)
+        member = members_by_id.get(member_id)
         if member is None:
             continue
         if await repositories.has_sent_in_window(

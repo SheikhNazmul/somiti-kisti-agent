@@ -28,6 +28,10 @@ async def create_member(
     area = await area_repositories.get_area_by_id(session, data.area_id)
     if area is None:
         raise NotFoundError("Area not found")
+    if actor.role != UserRole.admin and not user_can_access_area(
+        actor, data.area_id
+    ):
+        raise ForbiddenError("You cannot add members outside your areas")
     existing = await repositories.get_member_by_phone(session, data.phone)
     if existing is not None:
         raise ConflictError("A member with this phone already exists")

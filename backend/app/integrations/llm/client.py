@@ -48,9 +48,11 @@ async def generate_reply(
     key_value = settings.LLM_API_KEY_VALUE
     client_kwargs: dict[str, Any] = {"api_key": key_value}
     if settings.GEMINI_BASE_URL:
-        client_kwargs["http_options"] = types.HttpOptions(
-            base_url=settings.GEMINI_BASE_URL
-        )
+        http_options: dict[str, Any] = {"base_url": settings.GEMINI_BASE_URL}
+        proxy_token = settings.GEMINI_PROXY_TOKEN.get_secret_value()
+        if proxy_token:
+            http_options["headers"] = {"x-proxy-token": proxy_token}
+        client_kwargs["http_options"] = types.HttpOptions(**http_options)
     client = genai.Client(**client_kwargs)
     contents = [
         types.Content(

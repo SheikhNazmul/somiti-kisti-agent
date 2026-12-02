@@ -33,6 +33,8 @@ async def list_due(
     on_date: date,
     area_id: int | None = None,
     area_ids: list[int] | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Installment]:
     query = (
         select(Installment)
@@ -48,7 +50,9 @@ async def list_due(
         query = query.where(Member.area_id == area_id)
     if area_ids is not None:
         query = query.where(Member.area_id.in_(area_ids))
-    query = query.order_by(Installment.due_date, Installment.id)
+    query = query.order_by(Installment.due_date, Installment.id).offset(offset)
+    if limit is not None:
+        query = query.limit(limit)
     result = await session.scalars(query)
     return list(result.all())
 
@@ -91,17 +95,24 @@ async def add_payment(
 
 
 async def list_payments_for_member(
-    session: AsyncSession, member_id: int
+    session: AsyncSession,
+    member_id: int,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[tuple[InstallmentPayment, int]]:
     """The member's payment ledger, oldest first, each row paired
     with its installment number."""
-    result = await session.execute(
+    query = (
         select(InstallmentPayment, Installment.number)
         .join(Installment, InstallmentPayment.installment_id == Installment.id)
         .join(Loan, Installment.loan_id == Loan.id)
         .where(Loan.member_id == member_id)
         .order_by(InstallmentPayment.paid_on, InstallmentPayment.id)
+        .offset(offset)
     )
+    if limit is not None:
+        query = query.limit(limit)
+    result = await session.execute(query)
     return [(row[0], row[1]) for row in result.all()]
 
 

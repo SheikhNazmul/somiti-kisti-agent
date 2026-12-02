@@ -99,6 +99,9 @@ class McpAuthMiddleware:
                 )
                 await response(scope, receive, send)
                 return
+            dependencies.logger.info(
+                "MCP request authenticated as user %s", mcp_user.id
+            )
             reset = dependencies.current_mcp_user_id.set(mcp_user.id)
             try:
                 await self.app(scope, receive, send)

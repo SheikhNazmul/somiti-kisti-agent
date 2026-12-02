@@ -38,13 +38,18 @@ class MemberOut(BaseModel):
     full_name: str
     name_bn: str | None = None
     phone: str
-    nid_last4: str
     area_id: int
     account_type: AccountType
     joined_on: date
     is_active: bool
     status: MemberStatus = MemberStatus.active
     created_by: uuid.UUID | None = None
+
+
+class MemberAdminOut(MemberOut):
+    """The admin member view — the only one that carries the NID."""
+
+    nid_last4: str
 
 
 class MemberBalanceOut(BaseModel):

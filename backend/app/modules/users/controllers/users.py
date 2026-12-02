@@ -1,9 +1,10 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Query, Depends, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
+from app.core.rate_limit import RateLimiter, client_ip
 from app.db.session import SessionDep
 from app.modules.users import services
 from app.modules.users.dependencies import AdminUser, CurrentUser
@@ -13,30 +14,35 @@ from app.modules.users.schemas import (
     TokenOut,
     UserCreate,
     UserOut,
-    UserRegister,
     UserUpdate,
 )
 
 auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
-
-@auth_router.post(
-    "/register",
-    response_model=UserOut,
-    status_code=status.HTTP_201_CREATED,
+# Brute-force guards for the staff login: few attempts per email,
+# a looser cap per IP (one office can share an IP legitimately).
+login_email_limiter = RateLimiter(
+    5, 900.0, "Too many login attempts for this email. "
+    "Please wait a few minutes and try again."
 )
-async def register(data: UserRegister, session: SessionDep) -> User:
-    return await services.register_user(session, data)
+login_ip_limiter = RateLimiter(
+    20, 60.0, "Too many login attempts. Please wait a moment."
+)
 
 
 @auth_router.post("/login", response_model=TokenOut)
 async def login(
+    request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     session: SessionDep,
 ) -> TokenOut:
+    login_ip_limiter.hit(client_ip(request))
+    email_key = form.username.lower()
+    login_email_limiter.hit(email_key)
     access_token = await services.login_user(
         session, form.username, form.password
     )
+    login_email_limiter.reset(email_key)
     return TokenOut(access_token=access_token)
 
 
@@ -58,8 +64,13 @@ async def create_user(
 
 
 @users_router.get("", response_model=list[UserOut])
-async def list_users(session: SessionDep, admin: AdminUser):
-    return await services.list_users(session, admin)
+async def list_users(
+    session: SessionDep,
+    admin: AdminUser,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    return await services.list_users(session, admin, limit=limit, offset=offset)
 
 
 @users_router.patch("/{user_id}", response_model=UserOut)

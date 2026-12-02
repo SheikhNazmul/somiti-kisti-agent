@@ -19,6 +19,18 @@ async def get_user_by_id(
     return await session.get(User, user_id)
 
 
+async def get_users_by_ids(
+    session: AsyncSession, user_ids
+) -> dict[uuid.UUID, User]:
+    """Many users in one query, keyed by id — the batch form of
+    get_user_by_id, for lists that would otherwise query per row."""
+    ids = set(user_ids)
+    if not ids:
+        return {}
+    result = await session.execute(select(User).where(User.id.in_(ids)))
+    return {user.id: user for user in result.scalars().all()}
+
+
 async def create_user(session: AsyncSession, user: User) -> User:
     session.add(user)
     await session.flush()
@@ -26,9 +38,11 @@ async def create_user(session: AsyncSession, user: User) -> User:
     return user
 
 
-async def list_users(session: AsyncSession) -> list[User]:
+async def list_users(
+    session: AsyncSession, limit: int = 100, offset: int = 0
+) -> list[User]:
     result = await session.scalars(
-        select(User).order_by(User.created_at, User.email)
+        select(User).order_by(User.created_at, User.email).limit(limit).offset(offset)
     )
     return list(result)
 
@@ -54,12 +68,17 @@ async def update_user(session: AsyncSession, user: User) -> User:
 
 
 async def list_users_created_by(
-    session: AsyncSession, creator_id: uuid.UUID
+    session: AsyncSession,
+    creator_id: uuid.UUID,
+    limit: int = 100,
+    offset: int = 0,
 ) -> list[User]:
     result = await session.scalars(
         select(User)
         .where((User.created_by == creator_id) | (User.id == creator_id))
         .order_by(User.created_at, User.email)
+        .limit(limit)
+        .offset(offset)
     )
     return list(result)
 

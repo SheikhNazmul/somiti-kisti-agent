@@ -38,6 +38,8 @@ services:
         value: "60"
       - key: PORT
         value: "8000"
+      - key: OWNER_PASSWORD
+        sync: false
 
 databases:
   - name: somiti-db

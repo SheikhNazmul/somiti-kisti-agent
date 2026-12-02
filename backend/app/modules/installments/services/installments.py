@@ -12,6 +12,8 @@ from app.modules.installments.models import (
     PaymentMethod,
 )
 from app.modules.loans import repositories as loan_repositories
+from app.modules.members import services as member_services
+from app.modules.users import repositories as user_repositories
 from app.modules.loans.models import LoanStatus
 from app.modules.settings import services as settings_services
 from app.modules.members import repositories as member_repositories
@@ -24,6 +26,8 @@ async def list_due(
     on_date: date | None = None,
     area_id: int | None = None,
     viewer: User | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Installment]:
     area_ids = (
         list(viewer.area_ids)
@@ -31,7 +35,12 @@ async def list_due(
         else None
     )
     rows = await repositories.list_due(
-        session, on_date or today_dhaka(), area_id=area_id, area_ids=area_ids
+        session,
+        on_date or today_dhaka(),
+        area_id=area_id,
+        area_ids=area_ids,
+        limit=limit,
+        offset=offset,
     )
     settings = await settings_services.get_settings(session)
     today = today_dhaka()
@@ -104,20 +113,27 @@ async def list_member_payments(
     session: AsyncSession,
     member_id: int,
     viewer: User | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[dict]:
     """The member's per-payment ledger for the passbook pages. With a
     viewer, the member's area must be one the viewer covers."""
-    from app.modules.members import services as member_services
-    from app.modules.users import repositories as user_repositories
-
     await member_services.get_member(session, member_id, viewer=viewer)
-    rows = await repositories.list_payments_for_member(session, member_id)
+    rows = await repositories.list_payments_for_member(
+        session, member_id, limit=limit, offset=offset
+    )
+    collector_ids = {
+        payment.collected_by
+        for payment, _number in rows
+        if payment.collected_by is not None
+    }
+    collectors = await user_repositories.get_users_by_ids(
+        session, collector_ids
+    )
     out = []
     for payment, number in rows:
         collector = (
-            await user_repositories.get_user_by_id(
-                session, payment.collected_by
-            )
+            collectors.get(payment.collected_by)
             if payment.collected_by is not None
             else None
         )

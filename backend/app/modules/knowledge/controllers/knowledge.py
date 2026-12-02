@@ -1,5 +1,7 @@
 from fastapi import APIRouter, File, UploadFile, status
 
+from app.core.errors import ConflictError
+
 from app.modules.knowledge import services
 from app.modules.knowledge.schemas import (
     IngestResponse,
@@ -41,8 +43,21 @@ async def add_document(
     admin: AdminUser,
     file: UploadFile = File(...),
 ):
-    """Add a PDF to the knowledge base so the AI can answer from it."""
-    data = await file.read()
+    """Add a PDF to the knowledge base so the AI can answer from it.
+
+    The upload is read in chunks and stopped as soon as it passes
+    the size limit, so a huge file never sits whole in memory."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > document_services.MAX_PDF_BYTES:
+            raise ConflictError("The PDF is larger than 10 MB")
+        chunks.append(chunk)
+    data = b"".join(chunks)
     return await document_services.add_document(
         session, admin, file.filename or "document.pdf", data
     )

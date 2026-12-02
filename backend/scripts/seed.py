@@ -75,7 +75,7 @@ async def seed_users(session, include_demo: bool = True) -> list[User]:
     if owner is None:
         owner = User(
             email=owner_email,
-            password_hash=hash_password(settings.OWNER_PASSWORD),
+            password_hash=hash_password(settings.OWNER_PASSWORD.get_secret_value()),
             full_name="Sheikh Nazmul Islam",
             role=UserRole.admin,
         )
@@ -83,14 +83,12 @@ async def seed_users(session, include_demo: bool = True) -> list[User]:
         await session.flush()
     else:
         # Repair an existing row with this email (however it got there):
-        # normalize its email, restore the admin role and active flag,
-        # and keep its password in sync with OWNER_PASSWORD so the env
-        # value is always a working recovery path for the owner's own
-        # account.
+        # normalize its email and restore the admin role and active flag.
+        # The password is NOT touched: OWNER_PASSWORD only seeds a brand
+        # new owner account, so a deploy can never silently reset it.
         owner.email = owner_email
         owner.role = UserRole.admin
         owner.is_active = True
-        owner.password_hash = hash_password(settings.OWNER_PASSWORD)
     users.append(owner)
     return users
 

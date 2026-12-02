@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # location is not supported") and the calls go through a proxy in
     # a supported region instead. Empty means call Google directly.
     GEMINI_BASE_URL: str = ""
+    # Shared secret the Gemini proxy (see proxy/) expects in the
+    # x-proxy-token header. Only used together with GEMINI_BASE_URL.
+    GEMINI_PROXY_TOKEN: SecretStr = SecretStr("")
 
     EMBEDDING_MODEL: str = "gemini-embedding-001"
     EMBEDDING_DIM: int = 768
@@ -55,7 +58,10 @@ class Settings(BaseSettings):
     # and change it after the first login. The default below exists
     # only so a fresh local clone can sign in once.
     OWNER_EMAIL: str = "sheikhnazmulislamnir@gmail.com"
-    OWNER_PASSWORD: str = "owner12345"
+    OWNER_PASSWORD: SecretStr
+    # MCP over stdio has no login token, so its tools stay closed
+    # unless this names the local user they may act as.
+    MCP_STDIO_USER_EMAIL: str = ""
 
     @field_validator("JWT_SECRET")
     @classmethod
