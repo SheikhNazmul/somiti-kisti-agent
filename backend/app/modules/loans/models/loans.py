@@ -3,6 +3,8 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import (
+    Index,
+    text,
     CheckConstraint,
     Date,
     Enum,
@@ -36,6 +38,15 @@ class Loan(Base, TimeStampMixin):
         ),
         CheckConstraint(
             "installment_amount > 0", name="ck_loans_installment_amount_positive"
+        ),
+        # At most one active loan per member, enforced by the
+        # database itself — the service check alone races when two
+        # requests arrive together.
+        Index(
+            "uq_one_active_loan",
+            "member_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
         ),
     )
 

@@ -596,3 +596,205 @@ async def test_password_reset_kills_old_tokens(client, owner_token):
     assert reset.status_code == 200, reset.text
     stale = await client.get("/areas", headers=auth(old_token))
     assert stale.status_code == 401
+
+
+# --- late fee, delete guards, status rules, one-active-loan index ---
+
+
+async def _make_loan(client, token, member_id, principal=2000, n=2):
+    response = await client.post(
+        "/loans",
+        headers=auth(token),
+        json={
+            "member_id": member_id,
+            "principal": principal,
+            "service_charge_pct": 10,
+            "num_installments": n,
+            "start_date": "2026-09-01",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def _due_row(client, token, loan_id, number=1):
+    due = await client.get("/installments/due", headers=auth(token))
+    assert due.status_code == 200
+    rows = [
+        r
+        for r in due.json()
+        if r["loan_id"] == loan_id and r["number"] == number
+    ]
+    assert rows, "installment not in the due list"
+    return rows[0]
+
+
+async def test_late_fee_is_stored_collected_first_and_never_vanishes(
+    client, admin_token
+):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    loan = await _make_loan(client, admin_token, member["id"])
+    settings = await client.put(
+        "/settings",
+        headers=auth(admin_token),
+        json={
+            "late_fee_type": "flat",
+            "late_fee_value": 100,
+            "late_fee_after_days": 0,
+        },
+    )
+    assert settings.status_code == 200, settings.text
+    try:
+        row = await _due_row(client, admin_token, loan["id"])
+        # Assessed once and stored; the due list shows what is owed.
+        assert float(row["late_fee_charged"]) == 100.0
+        assert float(row["late_fee"]) == 100.0
+        # The fee survives a settings change (it is frozen).
+        await client.put(
+            "/settings",
+            headers=auth(admin_token),
+            json={"late_fee_value": 500},
+        )
+        row = await _due_row(client, admin_token, loan["id"])
+        assert float(row["late_fee_charged"]) == 100.0
+        # Paying 150: 100 clears the fee first, 50 pays principal.
+        pay = await client.post(
+            f"/installments/{row['id']}/pay",
+            headers=auth(admin_token),
+            json={"amount": 150},
+        )
+        assert pay.status_code == 200, pay.text
+        assert float(pay.json()["late_fee_paid"]) == 100.0
+        assert float(pay.json()["amount_paid"]) == 50.0
+        # Balance reports the second installment's fee, not the paid one.
+        balance = await client.get(
+            f"/members/{member['id']}/balance", headers=auth(admin_token)
+        )
+        assert float(balance.json()["late_fee_total"]) == 100.0
+        # Overpaying beyond principal + fee is still refused.
+        row = await _due_row(client, admin_token, loan["id"])
+        over = await client.post(
+            f"/installments/{row['id']}/pay",
+            headers=auth(admin_token),
+            json={"amount": 99999},
+        )
+        assert over.status_code == 409, over.text
+    finally:
+        await client.put(
+            "/settings",
+            headers=auth(admin_token),
+            json={
+                "late_fee_type": "none",
+                "late_fee_value": 0,
+                "late_fee_after_days": 7,
+            },
+        )
+
+
+async def test_loan_and_member_with_payments_cannot_be_deleted(
+    client, admin_token
+):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    loan = await _make_loan(client, admin_token, member["id"])
+    row = await _due_row(client, admin_token, loan["id"])
+    pay = await client.post(
+        f"/installments/{row['id']}/pay",
+        headers=auth(admin_token),
+        json={"amount": 100},
+    )
+    assert pay.status_code == 200, pay.text
+    response = await client.delete(
+        f"/loans/{loan['id']}", headers=auth(admin_token)
+    )
+    assert response.status_code == 409, response.text
+    response = await client.delete(
+        f"/members/{member['id']}", headers=auth(admin_token)
+    )
+    assert response.status_code == 409, response.text
+    # A loan with no payments and a member with no history delete fine.
+    member2 = await make_member(client, admin_token, areas[0])
+    loan2 = await _make_loan(client, admin_token, member2["id"])
+    response = await client.delete(
+        f"/loans/{loan2['id']}", headers=auth(admin_token)
+    )
+    assert response.status_code == 204, response.text
+    response = await client.delete(
+        f"/members/{member2['id']}", headers=auth(admin_token)
+    )
+    assert response.status_code == 204, response.text
+
+
+async def test_loan_status_transitions_follow_the_rules(
+    client, admin_token
+):
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    loan = await _make_loan(client, admin_token, member["id"])
+
+    async def set_status(status):
+        return await client.patch(
+            f"/loans/{loan['id']}/status",
+            headers=auth(admin_token),
+            json={"status": status},
+        )
+
+    # Unpaid loan cannot close.
+    assert (await set_status("closed")).status_code == 409
+    # Active -> defaulted is always allowed.
+    response = await set_status("defaulted")
+    assert response.status_code == 200, response.text
+    # Defaulted cannot go back to active.
+    assert (await set_status("active")).status_code == 409
+    # Pay everything, then defaulted -> closed works.
+    for number in (1, 2):
+        row = await _due_row(client, admin_token, loan["id"], number)
+        pay = await client.post(
+            f"/installments/{row['id']}/pay",
+            headers=auth(admin_token),
+            json={"amount": float(row["amount_due"]) - float(row["amount_paid"])},
+        )
+        assert pay.status_code == 200, pay.text
+    response = await set_status("closed")
+    assert response.status_code == 200, response.text
+    # A closed loan never reopens.
+    assert (await set_status("active")).status_code == 409
+    assert (await set_status("defaulted")).status_code == 409
+
+
+async def test_database_allows_only_one_active_loan_per_member(
+    client, admin_token
+):
+    from datetime import date as date_type
+
+    from sqlalchemy.exc import IntegrityError
+
+    from app.db.session import SessionLocal
+    from app.modules.loans.models import Loan, LoanStatus
+
+    areas = await _area_ids(client, admin_token)
+    member = await make_member(client, admin_token, areas[0])
+    await _make_loan(client, admin_token, member["id"])
+    # Bypass the service check with a direct insert: the partial
+    # unique index itself must refuse a second active loan.
+    async with SessionLocal() as session:
+        session.add(
+            Loan(
+                member_id=member["id"],
+                principal=1000,
+                service_charge_pct=10,
+                total_payable=1100,
+                num_installments=1,
+                installment_amount=1100,
+                start_date=date_type(2026, 9, 1),
+                status=LoanStatus.active,
+            )
+        )
+        try:
+            await session.flush()
+            raised = False
+        except IntegrityError:
+            raised = True
+            await session.rollback()
+    assert raised, "the one-active-loan index did not fire"
