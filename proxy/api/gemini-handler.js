@@ -32,7 +32,16 @@ export default async function handler(req, res) {
     const data = Buffer.from(await upstream.arrayBuffer());
     res.statusCode = upstream.status;
     upstream.headers.forEach((value, key) => {
-      if (key === "content-encoding" || key === "transfer-encoding") return;
+      // fetch() has already decompressed the body, so the upstream
+      // content-length (the compressed size) no longer matches it —
+      // forwarding it would truncate the JSON at the client. Let the
+      // runtime set the length from the actual body instead.
+      if (
+        key === "content-encoding" ||
+        key === "transfer-encoding" ||
+        key === "content-length"
+      )
+        return;
       res.setHeader(key, value);
     });
     res.end(data);
