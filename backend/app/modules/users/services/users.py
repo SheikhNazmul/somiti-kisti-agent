@@ -120,8 +120,10 @@ async def _validate_supervisor(
 
 
 def _is_owner(user: User) -> bool:
-    """The owner is the signed-in user whose email matches OWNER_EMAIL."""
-    return user.email.lower() == get_settings().OWNER_EMAIL.lower()
+    """The owner is the account the seed stamps with is_owner (the
+    OWNER_EMAIL account). A column, not an email match, so ownership
+    is explicit in the data and survives an email change."""
+    return bool(user.is_owner)
 
 
 async def login_user(session: AsyncSession, email: str, password: str) -> str:
@@ -185,6 +187,13 @@ async def update_user(
         raise NotFoundError("User not found")
     if user.role == UserRole.admin and not _is_owner(actor):
         raise ForbiddenError("Only the owner can modify admin accounts")
+    if user.is_owner:
+        # Nobody — not even the owner themself through this API —
+        # can change the owner's role or deactivate the account.
+        if data.role is not None and data.role != user.role:
+            raise ForbiddenError("The owner's role cannot be changed")
+        if data.is_active is False:
+            raise ForbiddenError("The owner account cannot be deactivated")
     if (
         not _is_owner(actor)
         and user.id != actor.id
@@ -238,12 +247,43 @@ async def update_user(
     if user.is_active and new_active is False:
         # Deactivating the account kills every token it already holds.
         user.token_version += 1
+    was_manager = user.role == UserRole.manager
     user.role = new_role
     user.is_active = new_active
     user.area_id = new_area_ids[0] if areas else None
     user.areas = areas
     user.manager_id = new_manager_id
-    return await repositories.update_user(session, user)
+    updated = await repositories.update_user(session, user)
+    if was_manager:
+        await _clear_orphaned_supervisors(
+            session,
+            user,
+            still_manager=new_role == UserRole.manager and new_active,
+            area_ids=new_area_ids,
+        )
+    return updated
+
+
+async def _clear_orphaned_supervisors(
+    session: AsyncSession,
+    manager: User,
+    *,
+    still_manager: bool,
+    area_ids: list[int],
+) -> None:
+    """Collectors point at their supervisor with manager_id. When
+    the manager is deactivated, stops being a manager, or their
+    areas no longer cover a collector, that pointer must clear —
+    otherwise collectors report to someone who cannot supervise
+    them."""
+    collectors = await repositories.list_users_by_manager(
+        session, manager.id
+    )
+    for collector in collectors:
+        shared = set(collector.area_ids or []) & set(area_ids)
+        if not still_manager or not shared:
+            collector.manager_id = None
+            await repositories.update_user(session, collector)
 
 async def change_password(
     session: AsyncSession,

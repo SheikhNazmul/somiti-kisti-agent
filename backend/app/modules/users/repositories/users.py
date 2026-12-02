@@ -100,3 +100,12 @@ async def get_active_manager_for_area(
     if exclude_id is not None:
         statement = statement.where(User.id != exclude_id)
     return await session.scalar(statement)
+
+
+async def list_users_by_manager(
+    session: AsyncSession, manager_id: uuid.UUID
+) -> list[User]:
+    result = await session.scalars(
+        select(User).where(User.manager_id == manager_id)
+    )
+    return list(result.all())

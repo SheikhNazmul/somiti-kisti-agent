@@ -46,4 +46,10 @@ async def delete_area(session: AsyncSession, area_id: int) -> None:
     member_count = await repositories.count_members(session, area_id)
     if member_count > 0:
         raise ConflictError("Area has members and cannot be deleted")
+    user_count = await repositories.count_active_users(session, area_id)
+    if user_count > 0:
+        raise ConflictError(
+            "Area has active users and cannot be deleted"
+        )
+    await repositories.detach_inactive_primary_users(session, area_id)
     await repositories.delete_area(session, area)

@@ -13,6 +13,7 @@ class UserOut(BaseModel):
     full_name: str
     role: UserRole
     is_active: bool
+    is_owner: bool = False
     area_id: int | None
     area_ids: list[int] = []
     created_by: uuid.UUID | None
