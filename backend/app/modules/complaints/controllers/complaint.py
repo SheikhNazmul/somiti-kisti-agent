@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.modules.audit import services as audit_services
 from app.modules.complaints import services
 from app.modules.complaints.dependencies import (
     AdminOrManagerUser,
@@ -47,4 +48,8 @@ async def resolve_complaint(
     session: SessionDep, staff: AdminOrManagerUser, complaint_id: int
 ):
     """Mark a complaint resolved once the office has acted on it."""
-    return await services.resolve_complaint(session, staff, complaint_id)
+    result = await services.resolve_complaint(session, staff, complaint_id)
+    await audit_services.record(
+        session, staff, "complaint.resolve", "complaint", complaint_id
+    )
+    return result

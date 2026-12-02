@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, status
 
+from app.modules.audit import services as audit_services
 from app.modules.loans import services
 from app.modules.loans.models import Loan, LoanStatus
 from app.modules.loans.schemas import LoanCreate, LoanOut, LoanStatusUpdate
@@ -14,7 +15,16 @@ loans_router = APIRouter(prefix="/loans", tags=["loans"])
 async def create_loan(
     data: LoanCreate, session: SessionDep, admin: AdminUser
 ) -> Loan:
-    return await services.create_loan(session, data)
+    result = await services.create_loan(session, data)
+    await audit_services.record(
+        session,
+        admin,
+        "loan.create",
+        "loan",
+        result.id,
+        {"member_id": data.member_id, "principal": str(data.principal)},
+    )
+    return result
 
 
 @loans_router.get("", response_model=list[LoanOut])
@@ -50,7 +60,16 @@ async def update_status(
     session: SessionDep,
     admin: AdminUser,
 ) -> Loan:
-    return await services.update_status(session, loan_id, data.status)
+    result = await services.update_status(session, loan_id, data.status)
+    await audit_services.record(
+        session,
+        admin,
+        "loan.status",
+        "loan",
+        loan_id,
+        {"status": str(getattr(data.status, "value", data.status))},
+    )
+    return result
 
 
 @loans_router.delete("/{loan_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -58,3 +77,6 @@ async def delete_loan(
     loan_id: int, session: SessionDep, admin: AdminUser
 ) -> None:
     await services.delete_loan(session, loan_id)
+    await audit_services.record(
+        session, admin, "loan.delete", "loan", loan_id
+    )

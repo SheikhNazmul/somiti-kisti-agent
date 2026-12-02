@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, status
 
+from app.modules.audit import services as audit_services
 from app.modules.members import services
 from app.modules.members.models import AccountType, Member, MemberStatus
 from app.modules.members.schemas import (
@@ -34,6 +35,19 @@ async def create_member(
     # An admin's member is active at once; a manager's is a proposal
     # that waits for an admin's approval (see the service).
     member = await services.create_member(session, actor, data)
+    await audit_services.record(
+        session,
+        actor,
+        "member.create",
+        "member",
+        member.id,
+        {
+            "area_id": data.area_id,
+            "account_type": str(
+                getattr(data.account_type, "value", data.account_type)
+            ),
+        },
+    )
     return _member_out(member, actor)
 
 
@@ -66,6 +80,9 @@ async def approve_member(
     member_id: int, session: SessionDep, admin: AdminUser
 ):
     member = await services.approve_member(session, member_id)
+    await audit_services.record(
+        session, admin, "member.approve", "member", member_id
+    )
     return _member_out(member, admin)
 
 
@@ -74,6 +91,9 @@ async def reject_member(
     member_id: int, session: SessionDep, admin: AdminUser
 ):
     member = await services.reject_member(session, member_id)
+    await audit_services.record(
+        session, admin, "member.reject", "member", member_id
+    )
     return _member_out(member, admin)
 
 
@@ -90,6 +110,14 @@ async def update_member(
     member_id: int, data: MemberUpdate, session: SessionDep, admin: AdminUser
 ):
     member = await services.update_member(session, member_id, data)
+    await audit_services.record(
+        session,
+        admin,
+        "member.update",
+        "member",
+        member_id,
+        {"fields": sorted(data.model_fields_set)},
+    )
     return _member_out(member, admin)
 
 
@@ -100,6 +128,9 @@ async def delete_member(
     member_id: int, session: SessionDep, admin: AdminUser
 ) -> None:
     await services.delete_member(session, member_id)
+    await audit_services.record(
+        session, admin, "member.delete", "member", member_id
+    )
 
 
 @members_router.patch("/{member_id}/account-type")

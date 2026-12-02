@@ -6,6 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.core.rate_limit import RateLimiter, client_ip
 from app.db.session import SessionDep
+from app.modules.audit import services as audit_services
 from app.modules.users import services
 from app.modules.users.dependencies import AdminUser, CurrentUser
 from app.modules.users.models import User
@@ -79,7 +80,19 @@ users_router = APIRouter(prefix="/users", tags=["users"])
 async def create_user(
     data: UserCreate, session: SessionDep, admin: AdminUser
 ) -> User:
-    return await services.create_user_with_role(session, admin, data)
+    result = await services.create_user_with_role(session, admin, data)
+    await audit_services.record(
+        session,
+        admin,
+        "user.create",
+        "user",
+        result.id,
+        {
+            "email": result.email,
+            "role": str(getattr(result.role, "value", result.role)),
+        },
+    )
+    return result
 
 
 @users_router.get("", response_model=list[UserOut])
@@ -99,7 +112,16 @@ async def update_user(
     session: SessionDep,
     admin: AdminUser,
 ) -> User:
-    return await services.update_user(session, admin, user_id, data)
+    result = await services.update_user(session, admin, user_id, data)
+    await audit_services.record(
+        session,
+        admin,
+        "user.update",
+        "user",
+        user_id,
+        {"fields": sorted(data.model_fields_set)},
+    )
+    return result
 
 
 @users_router.post("/{user_id}/reset-password", response_model=UserOut)
@@ -109,4 +131,8 @@ async def reset_password(
     session: SessionDep,
     admin: AdminUser,
 ) -> User:
-    return await services.reset_password(session, admin, user_id, data)
+    result = await services.reset_password(session, admin, user_id, data)
+    await audit_services.record(
+        session, admin, "user.reset_password", "user", user_id
+    )
+    return result

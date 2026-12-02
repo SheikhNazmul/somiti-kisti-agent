@@ -48,6 +48,7 @@ const ROUTES = [
   { re: /^#\/chat$/, view: renderChat },
   { re: /^#\/users$/, view: renderUsers },
   { re: /^#\/settings$/, view: renderSettings },
+  { re: /^#\/audit$/, view: renderAudit },
 ];
 
 let renderSeq = 0;

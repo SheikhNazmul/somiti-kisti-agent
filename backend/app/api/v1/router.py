@@ -17,6 +17,7 @@ from app.modules.loans.controllers import loans_router
 from app.modules.members.controllers import members_router
 from app.modules.portal.controllers import portal_router
 from app.modules.reminders.controllers import reminders_router
+from app.modules.audit.controllers import audit_router
 from app.modules.settings.controllers import settings_router
 from app.modules.users.controllers import auth_router, users_router
 
@@ -42,6 +43,7 @@ async def health_db(session: SessionDep) -> dict:
 
 
 api_router.include_router(auth_router)
+api_router.include_router(audit_router)
 api_router.include_router(users_router)
 api_router.include_router(collections_router)
 api_router.include_router(areas_router)

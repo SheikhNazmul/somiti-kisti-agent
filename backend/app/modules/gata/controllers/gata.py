@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, status
 
+from app.modules.audit import services as audit_services
 from app.modules.gata import services
 from app.modules.gata.models import GataGroup, GataGroupStatus
 from app.modules.gata.schemas import (
@@ -85,9 +86,18 @@ async def record_payment(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> object:
-    return await services.record_payment(
+    result = await services.record_payment(
         session, group_id, data, current_user
     )
+    await audit_services.record(
+        session,
+        current_user,
+        "gata.payment",
+        "gata_group",
+        group_id,
+        {"member_id": data.member_id, "round_number": data.round_number},
+    )
+    return result
 
 
 @gata_router.post("/{group_id}/payout", response_model=GataPayoutOut)
@@ -97,7 +107,20 @@ async def payout(
     session: SessionDep,
     staff: AdminUser,
 ) -> GataPayoutOut:
-    return await services.payout(session, group_id, data, staff)
+    result = await services.payout(session, group_id, data, staff)
+    await audit_services.record(
+        session,
+        staff,
+        "gata.payout",
+        "gata_group",
+        group_id,
+        {
+            "round_number": getattr(result, "round_number", None),
+            "winner_member_id": getattr(result, "winner_member_id", None),
+            "amount": str(getattr(result, "amount", "")),
+        },
+    )
+    return result
 
 
 @gata_router.get(
