@@ -20,6 +20,7 @@ import { renderPassbook } from './views/passbook.js';
 import { renderReports } from './views/reports.js';
 import { renderComplaints } from './views/complaints.js';
 import { renderAiSuggestion } from './views/ai-suggestion.js';
+import { renderAudit } from './views/audit.js';
 
 const app = document.getElementById('app');
 
