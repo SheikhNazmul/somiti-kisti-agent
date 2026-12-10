@@ -11,8 +11,8 @@ never create a loan, record a payment, or change any record.
 
 - **GitHub repository:** https://github.com/SheikhNazmul/somiti-kisti-agent
 - **Live API (Swagger):** https://somiti-kisti-agent.onrender.com/docs
-- **Live frontend:** https://vermillion-scone-5b2187.netlify.app
-- **Video:** coming soon
+- **Live frontend:** https://somiti-kisti-agent-frontend.vercel.app
+- **Video:** https://drive.google.com/drive/folders/1CgAseSXaZ-yiKHK8Oes_dDUlKD1N24OU?usp=sharing
 
 ## Who it is for
 
@@ -79,7 +79,7 @@ backend/
       gata/                 saving-circle groups, payments, payouts
       knowledge/            the rule book: ingest and vector search
       chat/                 the AI assistant endpoint and its tools
-frontend/                   plain HTML/CSS/JS, deployed on Netlify
+frontend/                   plain HTML/CSS/JS, deployed on Vercel
 docker-compose.yml          backend + PostgreSQL/pgvector + embedding service
 ```
 
@@ -136,7 +136,7 @@ docker compose exec backend python -m scripts.ingest_knowledge
   uses the Gemini embedding API (`EMBEDDING_PROVIDER=gemini`); both
   produce 768-dimension vectors, so the database schema is the same.
 - To try the frontend locally, run `python3 frontend/dev_server.py` and
-  open http://localhost:8080 — or simply use the live Netlify site above.
+  open http://localhost:8080 — or simply use the live site above.
 
 ## Roles and demo accounts
 
@@ -146,9 +146,10 @@ docker compose exec backend python -m scripts.ingest_knowledge
 | `manager` | Read everything in his areas, propose new members (an admin approves), collect installment and gata payments, use the AI chat |
 | `collector` | Read, collect payments, use the AI chat |
 
-Demo accounts are created only in a local run (`SEED_DEMO_DATA=true`).
-Their passwords are in `backend/scripts/data/users.json` and work only on
-your own machine. The live service has no demo accounts.
+Demo accounts are created by the seed (`SEED_DEMO_DATA=true`) and work on
+the live site above as well as in a local run. Their emails and passwords
+are in `backend/scripts/data/users.json` — for example the demo admin
+`manager@somiti.local` / `manager123`.
 
 Authentication: passwords are hashed with argon2. Login returns a JWT that
 expires after 60 minutes. On every request the server reads the user's
@@ -215,7 +216,6 @@ that fee is cheaper than the time it saves.
 ## Deployment
 
 The backend and database run on Render (Docker, PostgreSQL + pgvector);
-the frontend is a static site on Netlify that proxies `/api` to the
-backend. Pushing to GitHub does not deploy by itself: the Render service
-is deployed manually from its dashboard, and the Netlify site is published
-by uploading the `frontend/` folder.
+the frontend is a static site on Vercel that proxies `/api` to the
+backend and redeploys automatically on every push to GitHub. The Render
+service is deployed manually from its dashboard.
