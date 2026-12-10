@@ -13,6 +13,8 @@ never create a loan, record a payment, or change any record.
 - **Live API (Swagger):** https://somiti-kisti-agent.onrender.com/docs
 - **Live frontend:** https://somiti-kisti-agent-frontend.vercel.app
 - **Video:** https://drive.google.com/drive/folders/1CgAseSXaZ-yiKHK8Oes_dDUlKD1N24OU?usp=sharing
+- **Test logins:** all demo login information is in [TEST.md](TEST.md) —
+  log in with those accounts to explore the live app
 
 ## Who it is for
 
